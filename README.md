@@ -28,8 +28,8 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
 - **Firefox-Erweiterung**: Popup mit eigenem Login (Benutzername/Passwort),
   Suche + "Watchlist"-Button, Kontextmenue ("Text markieren -> zur Watchlist
   suchen") auf Desktop, Einstellungsseite fuer die Backend-URL. Laeuft auf
-  Firefox Desktop und Firefox fuer Android (Manifest V3, ab Firefox 118 auf
-  Android unterstuetzt).
+  Firefox Desktop und Firefox fuer Android (Manifest V3, ab Firefox 140 auf
+  Android 142 unterstuetzt).
 
 ### Konten
 
@@ -201,7 +201,7 @@ Edition / Nightly deaktivieren.
 
 ### Firefox fuer Android
 
-1. Firefox fuer Android (ab Version 118) installieren
+1. Firefox fuer Android (ab Version 142) installieren
 2. Die oben erzeugte signierte `.xpi`-Datei auf dem Handy oeffnen
    (z.B. per Link, den du dir selbst schickst, oder ueber den Dateimanager) -
    Firefox bietet dann "Installieren" an

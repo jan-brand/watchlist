@@ -43,17 +43,42 @@ async function apiFetch(path, options = {}) {
 }
 
 function renderResult(item) {
+  // Built with createElement/textContent rather than innerHTML, since
+  // item.title/etc. come from the (potentially untrusted-content-bearing)
+  // TMDb search results and must never be interpreted as markup.
   const div = document.createElement("div");
   div.className = "result";
-  div.innerHTML = `
-    ${item.poster_url ? `<img src="${item.poster_url}">` : `<div style="width:36px;height:54px;background:#2a2e37;border-radius:4px;"></div>`}
-    <div class="meta">
-      <div class="title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
-      <div class="sub">${item.media_type === "movie" ? "Film" : "Serie"}</div>
-    </div>
-    <button>+ Watchlist</button>
-  `;
-  const btn = div.querySelector("button");
+
+  let poster;
+  if (item.poster_url) {
+    poster = document.createElement("img");
+    poster.src = item.poster_url;
+  } else {
+    poster = document.createElement("div");
+    poster.style.cssText = "width:36px;height:54px;background:#2a2e37;border-radius:4px;";
+  }
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+
+  const titleEl = document.createElement("div");
+  titleEl.className = "title";
+  titleEl.textContent = item.title + (item.year ? ` (${item.year})` : "");
+
+  const subEl = document.createElement("div");
+  subEl.className = "sub";
+  subEl.textContent = item.media_type === "movie" ? "Film" : "Serie";
+
+  meta.appendChild(titleEl);
+  meta.appendChild(subEl);
+
+  const btn = document.createElement("button");
+  btn.textContent = "+ Watchlist";
+
+  div.appendChild(poster);
+  div.appendChild(meta);
+  div.appendChild(btn);
+
   btn.addEventListener("click", async () => {
     btn.disabled = true;
     btn.textContent = "...";
