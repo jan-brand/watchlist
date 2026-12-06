@@ -7,9 +7,12 @@ server, with this script. Run it inside the running container:
     docker compose exec watchlist python -m app.manage list-users
     docker compose exec watchlist python -m app.manage set-password jan
     docker compose exec watchlist python -m app.manage delete-user jan
+    docker compose exec watchlist python -m app.manage backup-now
+    docker compose exec watchlist python -m app.manage decrypt-backup /app/backup/watchlist-....db.enc /app/backup/restored.db
 
-Passwords are always asked for interactively (getpass, not a command-line
-argument), so they never end up in shell history or `docker compose logs`.
+Passwords (and the backup passphrase) are always asked for interactively
+(getpass, not a command-line argument), so they never end up in shell
+history or `docker compose logs`.
 """
 import argparse
 import getpass
@@ -17,6 +20,7 @@ import sys
 
 from sqlmodel import select
 
+from . import backup as backup_module
 from .auth import hash_password
 from .db import User, WatchlistItem, get_session, init_db
 
@@ -102,6 +106,28 @@ def delete_user(username: str) -> None:
         print(f"Benutzer '{username}' und {len(items)} Watchlist-Eintraege geloescht.")
 
 
+def backup_now() -> None:
+    path = backup_module.create_backup()
+    if path is None:
+        print(
+            "Backups sind deaktiviert (BACKUP_DIR ist nicht gesetzt). "
+            "Siehe .env.example fuer die BACKUP_*-Variablen.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    print(f"Backup geschrieben: {path}")
+
+
+def decrypt_backup_cli(input_path: str, output_path: str) -> None:
+    passphrase = getpass.getpass("Backup-Passphrase (BACKUP_ENCRYPTION_KEY): ")
+    try:
+        backup_module.decrypt_backup(input_path, output_path, passphrase)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Fehler: {exc}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Entschluesselt nach: {output_path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Watchlist Benutzerverwaltung")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -117,6 +143,14 @@ def main() -> None:
     p_del = sub.add_parser("delete-user", help="Konto (und dessen Watchlist) loeschen")
     p_del.add_argument("username")
 
+    sub.add_parser("backup-now", help="Sofort ein Backup erstellen (ausserhalb des Zeitplans)")
+
+    p_decrypt = sub.add_parser(
+        "decrypt-backup", help="Eine verschluesselte Backup-Datei entschluesseln"
+    )
+    p_decrypt.add_argument("input_path", help="Pfad zur .db.enc-Datei")
+    p_decrypt.add_argument("output_path", help="Pfad fuer die entschluesselte .db-Datei")
+
     args = parser.parse_args()
 
     if args.command == "create-user":
@@ -127,6 +161,10 @@ def main() -> None:
         set_password(args.username)
     elif args.command == "delete-user":
         delete_user(args.username)
+    elif args.command == "backup-now":
+        backup_now()
+    elif args.command == "decrypt-backup":
+        decrypt_backup_cli(args.input_path, args.output_path)
 
 
 if __name__ == "__main__":

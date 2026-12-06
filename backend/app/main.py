@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import select
 
-from . import auth, notifications, tmdb, totp
+from . import auth, backup, notifications, tmdb, totp
 from .db import (
     SUGGESTION_ACCEPTED,
     SUGGESTION_DISMISSED,
@@ -171,21 +171,52 @@ async def _background_refresh_loop() -> None:
         await asyncio.sleep(REFRESH_INTERVAL_HOURS * 3600)
 
 
+_backup_task: Optional[asyncio.Task] = None
+
+
+async def _background_backup_loop() -> None:
+    # Give the app a minute to finish starting up before the first backup,
+    # then run on a fixed interval. create_backup() does blocking file I/O
+    # and a sqlite snapshot, so it runs in a worker thread (asyncio.to_thread)
+    # rather than blocking the event loop (and therefore every request)
+    # while it writes a potentially large file.
+    await asyncio.sleep(60)
+    while True:
+        try:
+            await asyncio.to_thread(backup.create_backup)
+        except Exception:
+            logger.exception("Backup fehlgeschlagen, versuche es beim naechsten Intervall erneut.")
+        await asyncio.sleep(backup.BACKUP_INTERVAL_HOURS * 3600)
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
-    global _background_task
+    global _background_task, _backup_task
     if REFRESH_INTERVAL_HOURS > 0:
         _background_task = asyncio.create_task(_background_refresh_loop())
         logger.info("Automatische Verfuegbarkeitspruefung aktiv (alle %sh).", REFRESH_INTERVAL_HOURS)
     else:
         logger.info("Automatische Verfuegbarkeitspruefung deaktiviert (REFRESH_INTERVAL_HOURS=0).")
 
+    if backup.BACKUP_DIR and backup.BACKUP_INTERVAL_HOURS > 0:
+        _backup_task = asyncio.create_task(_background_backup_loop())
+        logger.info(
+            "Automatisches Backup aktiv (alle %sh nach %s, verschluesselt: %s).",
+            backup.BACKUP_INTERVAL_HOURS,
+            backup.BACKUP_DIR,
+            bool(backup.BACKUP_ENCRYPTION_KEY),
+        )
+    else:
+        logger.info("Automatisches Backup deaktiviert (BACKUP_DIR nicht gesetzt oder BACKUP_INTERVAL_HOURS=0).")
+
 
 @app.on_event("shutdown")
 def on_shutdown() -> None:
     if _background_task:
         _background_task.cancel()
+    if _backup_task:
+        _backup_task.cancel()
 
 
 # ---------- Schemas ----------

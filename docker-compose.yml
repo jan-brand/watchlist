@@ -23,8 +23,20 @@ services:
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
       - SMTP_FROM=${SMTP_FROM:-}
+      # Automatic encrypted backups (optional, see .env.example for details).
+      - BACKUP_DIR=${BACKUP_DIR:-}
+      - BACKUP_ENCRYPTION_KEY=${BACKUP_ENCRYPTION_KEY:-}
+      - BACKUP_INTERVAL_HOURS=${BACKUP_INTERVAL_HOURS:-24}
+      - BACKUP_KEEP_COUNT=${BACKUP_KEEP_COUNT:-14}
     volumes:
       - watchlist_data:/app/data
+      # Where backups are written if BACKUP_DIR=/app/backup (see
+      # .env.example). Defaults to a local "./backup" folder next to this
+      # file - for real disaster-recovery value (surviving the loss of this
+      # whole host), set BACKUP_HOST_DIR in .env to an external disk,
+      # network share, or cloud-sync folder instead. Harmless to leave
+      # mounted even with backups disabled (BACKUP_DIR empty).
+      - ${BACKUP_HOST_DIR:-./backup}:/app/backup
 
 volumes:
   watchlist_data:
