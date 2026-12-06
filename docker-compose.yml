@@ -4,11 +4,9 @@ services:
     container_name: watchlist-backend
     restart: unless-stopped
     ports:
-      # Bound to localhost only: the Caddy reverse proxy (below) is the only
-      # thing that should reach this port. For a quick first test without
-      # Caddy/a domain yet, you can temporarily change this to "8000:8000"
-      # to reach it directly at http://<vm-ip>:8000 - just remember to
-      # switch it back to 127.0.0.1 once you've got HTTPS working.
+      # Bound to localhost only: the server's existing Apache (see
+      # deploy/apache-watchlist.conf) reverse-proxies to this port and
+      # terminates HTTPS. Don't expose this port directly to the internet.
       - "127.0.0.1:8000:8000"
     environment:
       - TMDB_API_KEY=${TMDB_API_KEY}
@@ -21,21 +19,5 @@ services:
     volumes:
       - watchlist_data:/app/data
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: watchlist-caddy
-    restart: unless-stopped
-    depends_on:
-      - watchlist
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
 volumes:
   watchlist_data:
-  caddy_data:
-  caddy_config:

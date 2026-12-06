@@ -16,8 +16,10 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
 - **Web-UI**: eine einzelne HTML-Seite, vom Backend selbst ausgeliefert
   (`https://watchlist.services.jan-brand.space/`). Zeigt die Watchlist,
   erlaubt Suche/Hinzufuegen/Entfernen und manuelle Regionspruefung.
-- **Caddy**: Reverse-Proxy vor dem Backend, holt automatisch ein kostenloses
-  Let's-Encrypt-Zertifikat fuer die Domain.
+- **Reverse-Proxy**: der bestehende Apache auf dem Server bekommt einen
+  zusaetzlichen vHost (`deploy/apache-watchlist.conf`), der per
+  `certbot --apache` ein Let's-Encrypt-Zertifikat fuer die Domain holt und
+  auf den Backend-Container proxyt. Kein zweiter Webserver noetig.
 - **Firefox-Erweiterung**: Popup mit Suche + "Watchlist"-Button, Kontextmenue
   ("Text markieren -> zur Watchlist suchen") auf Desktop, Einstellungsseite
   fuer Backend-URL + API-Key. Laeuft auf Firefox Desktop und Firefox fuer
@@ -36,16 +38,20 @@ passiert nur auf Knopfdruck, nie automatisch.
    (Verwendungszweck z.B. "privates Watchlist-Tool" angeben)
 3. Den Key brauchst du gleich fuer `TMDB_API_KEY`
 
-## Schritt 2: Backend + Caddy auf dem Ubuntu-Server deployen
+## Schritt 2: Backend auf dem Ubuntu-Server deployen
 
-Zieldomain fuer dieses Setup: **watchlist.services.jan-brand.space** (bereits
-im mitgelieferten `Caddyfile` eingetragen). Lege dafuer **vorher** einen
-A-Record (und falls dein Server IPv6 hat, zusaetzlich einen AAAA-Record) auf
-die oeffentliche IP des Servers an - Caddy braucht das, um das Zertifikat zu
-holen.
+Zieldomain fuer dieses Setup: **watchlist.services.jan-brand.space**. Lege
+dafuer **vorher** einen A-Record (und falls dein Server IPv6 hat, zusaetzlich
+einen AAAA-Record) auf die oeffentliche IP des Servers an - certbot braucht
+das, um das Zertifikat zu holen.
 
-Die vollstaendige, kopierbare Befehlskette fuer Ubuntu steht in
-[`DEPLOY.md`](./DEPLOY.md). Kurzfassung:
+Auf diesem Server laeuft bereits ein Apache fuer andere Domains, daher bindet
+der Watchlist-Container nur lokal (`127.0.0.1:8000`) und Apache bekommt
+zusaetzlich einen vHost, der per Reverse-Proxy darauf zeigt - es laeuft kein
+zweiter Webserver parallel auf Port 80/443.
+
+Die vollstaendige, kopierbare Befehlskette steht in [`DEPLOY.md`](./DEPLOY.md).
+Kurzfassung:
 
 ```bash
 # 1) Docker installieren (falls noch nicht vorhanden)
@@ -61,33 +67,34 @@ cd watchlist
 cp .env.example .env
 nano .env   # TMDB_API_KEY + API_KEY eintragen (siehe Schritt 1 oben)
 
-# 4) Firewall: nur 80/443/22 nach aussen
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw --force enable
-
-# 5) Starten
+# 4) Backend-Container starten (bindet nur 127.0.0.1:8000)
 docker compose up -d --build
-docker compose logs -f
+curl -s http://127.0.0.1:8000/api/health   # erwartet: {"status":"ok"}
+
+# 5) Apache-vHost + Zertifikat (Details & Troubleshooting in DEPLOY.md)
+sudo a2enmod proxy proxy_http headers
+sudo cp deploy/apache-watchlist.conf /etc/apache2/sites-available/watchlist.conf
+sudo a2ensite watchlist
+sudo apache2ctl configtest && sudo systemctl reload apache2
+sudo certbot --apache -d watchlist.services.jan-brand.space
 ```
 
 Danach ist die Watchlist unter **https://watchlist.services.jan-brand.space/**
-erreichbar - Caddy holt beim ersten Start automatisch das Let's-Encrypt-Zertifikat.
+erreichbar.
 
 ### Wichtig: oeffentlicher Zugriff absichern
 
 Der Server ist oeffentlich erreichbar. Der Service selbst verlangt bei
 **jedem** API-Aufruf den Header `X-API-Key` (der Wert aus deiner `.env`) -
-ohne den Key bekommt man nur HTTP 401. Dazu kommt bereits eingerichtet:
+ohne den Key bekommt man nur HTTP 401. Dazu kommt:
 
-1. **HTTPS**: `Caddyfile` + der `caddy`-Dienst in `docker-compose.yml`
-   terminieren TLS automatisch fuer `watchlist.services.jan-brand.space`.
+1. **HTTPS**: der Apache-vHost + `certbot --apache` terminieren TLS fuer
+   `watchlist.services.jan-brand.space`.
 2. **Kein direkter Zugriff aufs Backend**: Port 8000 ist in
    `docker-compose.yml` auf `127.0.0.1:8000` gebunden, also nur vom Server
-   selbst (bzw. von Caddy) erreichbar, nicht direkt aus dem Internet.
-3. **Firewall**: nur 80/443 (Caddy/HTTPS) und 22 (SSH) offen halten (siehe
-   `ufw`-Befehle oben) - Port 8000 nicht zusaetzlich oeffnen.
+   selbst (bzw. von Apache) erreichbar, nicht direkt aus dem Internet.
+3. **Firewall**: nur 80/443 (Apache/HTTPS) und 22 (SSH) offen halten, Port
+   8000 nicht zusaetzlich oeffnen.
 
 ## Schritt 3: Firefox-Erweiterung installieren
 

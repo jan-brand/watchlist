@@ -1,11 +1,18 @@
 # Deployment: watchlist.services.jan-brand.space (Ubuntu-Server)
 
-Komplette, kopierbare Befehlskette fuer einen frischen Ubuntu-Server (22.04/24.04).
-Fuehre alles als dein normaler sudo-faehiger Nutzer aus, nicht als root.
+Komplette, kopierbare Befehlskette fuer deinen Ubuntu-Server. Dieser Server
+hat bereits einen laufenden **Apache** auf Port 80/443 fuer andere Seiten/
+Domains - der Watchlist-Container selbst bindet deshalb nur auf
+`127.0.0.1:8000`, und Apache bekommt einen zusaetzlichen vHost, der als
+Reverse-Proxy auf den Container zeigt (plus Zertifikat per `certbot --apache`).
+Es laeuft also kein zweiter Webserver/Reverse-Proxy (kein Caddy) parallel zu
+Apache um Port 80/443.
+
+Fuehre alles als dein normaler sudo-faehiger Nutzer aus.
 
 ## 0) Voraussetzung: DNS
 
-Lege **vor** dem ersten Start einen DNS-A-Record an:
+Lege **vor** dem Zertifikats-Schritt einen DNS-A-Record an:
 
 ```
 watchlist.services.jan-brand.space  ->  <oeffentliche IPv4 deines Servers>
@@ -18,10 +25,7 @@ Pruefen, ob die DNS-Aenderung schon angekommen ist:
 dig +short watchlist.services.jan-brand.space
 ```
 
-Caddy (Schritt 5) kann das Let's-Encrypt-Zertifikat erst holen, wenn das hier
-die richtige IP zurueckgibt.
-
-## 1) Docker + Docker Compose installieren
+## 1) Docker + Docker Compose installieren (falls noch nicht vorhanden)
 
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
@@ -31,14 +35,15 @@ docker --version
 docker compose version
 ```
 
-## 2) Firewall einrichten
+## 2) Firewall
+
+Falls noch nicht geschehen (auf diesem Server lief ufw vermutlich schon fuer
+die bestehenden Apache-Seiten):
 
 ```bash
-sudo apt-get update && sudo apt-get install -y ufw
 sudo ufw allow 22/tcp
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-sudo ufw --force enable
 sudo ufw status
 ```
 
@@ -68,22 +73,51 @@ In der `.env` ausfuellen:
 - `TMDB_REGION` kann auf `DE` stehen bleiben
 - `REFRESH_INTERVAL_HOURS` kann auf `24` stehen bleiben
 
-Die Domain selbst steht schon fest im mitgelieferten `Caddyfile`
-(`watchlist.services.jan-brand.space`) - da musst du nichts aendern, ausser
-du willst eine andere Domain nutzen.
-
-## 5) Starten
+## 5) Backend-Container starten
 
 ```bash
 docker compose up -d --build
-docker compose logs -f
+docker compose logs -f watchlist
 ```
 
-Beim ersten Start braucht Caddy ein paar Sekunden, um das Zertifikat zu
-holen - das siehst du in den Logs (`caddy` Container). Mit `Strg+C` die
-Log-Ansicht verlassen (die Container laufen trotzdem weiter im Hintergrund).
+Der Container bindet nur auf `127.0.0.1:8000` - das ist bewusst so, damit er
+nicht mit dem bestehenden Apache auf Port 80/443 kollidiert und nicht direkt
+aus dem Internet erreichbar ist.
 
-## 6) Pruefen
+Testen (noch ohne Domain/HTTPS, nur lokal auf dem Server):
+
+```bash
+curl -s http://127.0.0.1:8000/api/health
+```
+
+Erwartete Ausgabe: `{"status":"ok"}`
+
+## 6) Apache-vHost + Zertifikat einrichten
+
+```bash
+# Benoetigte Apache-Module aktivieren
+sudo a2enmod proxy proxy_http headers
+
+# vHost-Config aus dem Repo uebernehmen
+sudo cp deploy/apache-watchlist.conf /etc/apache2/sites-available/watchlist.conf
+sudo a2ensite watchlist
+
+# Config pruefen und Apache neu laden
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+
+# Zertifikat holen (certbot sollte auf diesem Server schon installiert sein,
+# da andere Domains bereits ueber Apache HTTPS laufen; falls nicht:
+# sudo apt-get install -y certbot python3-certbot-apache)
+sudo certbot --apache -d watchlist.services.jan-brand.space
+```
+
+certbot traegt das Zertifikat automatisch in die vHost-Config ein und
+richtet die automatische Erneuerung ein (Timer/Cronjob existiert bei dir
+vermutlich schon aus den bestehenden Domains - `sudo certbot renew --dry-run`
+zum Testen).
+
+## 7) Pruefen
 
 ```bash
 curl -s https://watchlist.services.jan-brand.space/api/health
@@ -95,7 +129,7 @@ Im Browser: https://watchlist.services.jan-brand.space/ oeffnen, oben den
 `X-API-Key` (den Wert aus deiner `.env`) eingeben, dann suchen & hinzufuegen
 testen.
 
-## 7) Firefox-Erweiterung konfigurieren
+## 8) Firefox-Erweiterung konfigurieren
 
 Erweiterung laden/installieren wie in der [README](./README.md#schritt-3-firefox-erweiterung-installieren)
 beschrieben, dann in den Erweiterungs-Einstellungen:
@@ -111,20 +145,31 @@ git pull
 docker compose up -d --build
 ```
 
+Die Apache-vHost-Config muss dabei nicht erneut angefasst werden, nur wenn
+sich am Backend-Port etwas aendert.
+
 ## Troubleshooting
 
-- **Caddy bekommt kein Zertifikat** (Logs zeigen `certificate obtain` Fehler):
-  meistens DNS noch nicht propagiert, oder Port 80/443 wird von einer Firewall
-  vor dem Server blockiert (z.B. Cloud-Firewall deines Hosters zusaetzlich zu
-  `ufw` pruefen). `dig +short watchlist.services.jan-brand.space` muss die
-  Server-IP zeigen, bevor Caddy startet.
-- **`docker compose` nicht gefunden**: Shell neu starten bzw. `newgrp docker`
-  erneut ausfuehren, oder neu einloggen, damit die Docker-Gruppenmitgliedschaft
-  greift.
-- **Logs einzelner Dienste ansehen**:
+- **`address already in use` beim Container-Start**: ein anderer Prozess
+  belegt schon den Port. Pruefen mit `sudo ss -tlnp | grep <port>`. Der
+  Watchlist-Container selbst braucht nur `127.0.0.1:8000` frei - falls das
+  schon belegt ist, in `docker-compose.yml` einen anderen lokalen Port waehlen
+  (z.B. `127.0.0.1:8010:8000`) und in Schritt 6 die `ProxyPass`-Ziele in
+  `/etc/apache2/sites-available/watchlist.conf` entsprechend anpassen.
+- **certbot bekommt kein Zertifikat**: meistens DNS noch nicht propagiert
+  (`dig +short watchlist.services.jan-brand.space` muss die Server-IP
+  zeigen), oder Port 80 ist von aussen nicht erreichbar (Cloud-Firewall des
+  Hosters zusaetzlich zu `ufw` pruefen).
+- **502 Bad Gateway von Apache**: der Container laeuft nicht oder antwortet
+  nicht auf Port 8000 - pruefen mit `docker compose ps` und
+  `curl -s http://127.0.0.1:8000/api/health`.
+- **Apache-Fehler nach `a2ensite`**: `sudo apache2ctl configtest` zeigt die
+  genaue Fehlermeldung; haeufigste Ursache ist ein vergessenes
+  `a2enmod proxy proxy_http`.
+- **Logs**:
   ```bash
-  docker compose logs -f watchlist   # Backend
-  docker compose logs -f caddy       # Reverse-Proxy / TLS
+  docker compose logs -f watchlist          # Backend
+  sudo tail -f /var/log/apache2/watchlist-error.log   # Apache-vHost
   ```
 - **Alles neu aufsetzen** (loescht KEINE Watchlist-Daten, die liegen im
   benannten Docker-Volume):
