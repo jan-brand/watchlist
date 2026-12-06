@@ -41,6 +41,20 @@ class User(SQLModel, table=True):
     notify_email: Optional[str] = None
     notify_ntfy_topic: Optional[str] = None
 
+    # Opt-in, unauthenticated read-only share link (see /share/{token} and
+    # GET /api/public/{token}). None = sharing disabled. A random,
+    # unguessable token (see totp.py's shared secrets.token_urlsafe usage
+    # pattern) - knowing it is the only "auth" for that read-only view.
+    public_share_token: Optional[str] = Field(default=None, index=True, unique=True)
+
+    # TOTP two-factor auth (RFC 6238). totp_secret is set as soon as setup
+    # starts (see /api/account/2fa/setup) but totp_enabled stays False until
+    # confirmed with a valid code (/api/account/2fa/confirm) - this avoids
+    # locking an account out from a setup that was never actually finished
+    # (e.g. the authenticator app was never actually configured correctly).
+    totp_secret: Optional[str] = None
+    totp_enabled: bool = Field(default=False)
+
 
 class WatchlistItem(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -86,6 +100,14 @@ class WatchlistItem(SQLModel, table=True):
     # account has last watched. None/None if not tracked.
     watched_season: Optional[int] = None
     watched_episode: Optional[int] = None
+
+    # If true, this item belongs to the single server-wide shared/family
+    # list rather than to `user_id`'s personal list - visible to and
+    # editable by every account, not just the one that added it. `user_id`
+    # is still set on a shared item (to who added it, shown as
+    # "hinzugefuegt von ..."), it's just no longer an ownership/visibility
+    # restriction for that row.
+    is_shared: bool = Field(default=False)
 
     added_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -154,6 +176,7 @@ def _run_migrations() -> None:
                 "release_notified": "BOOLEAN DEFAULT 0",
                 "watched_season": "INTEGER",
                 "watched_episode": "INTEGER",
+                "is_shared": "BOOLEAN DEFAULT 0",
             },
         )
         _ensure_columns(
@@ -163,6 +186,9 @@ def _run_migrations() -> None:
                 "subscribed_providers_json": "TEXT",
                 "notify_email": "TEXT",
                 "notify_ntfy_topic": "TEXT",
+                "public_share_token": "TEXT",
+                "totp_secret": "TEXT",
+                "totp_enabled": "BOOLEAN DEFAULT 0",
             },
         )
         # No migration needed for "suggestion": it's new, create_all() below

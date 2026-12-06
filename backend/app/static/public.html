@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Watchlist (geteilt)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --accent: #6ea8fe;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 1.5rem;
+  }
+  h1 { font-size: 1.3rem; margin-bottom: 0.25rem; }
+  .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.85rem; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .card { background: var(--card); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #2a2e37; }
+  .card-body { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
+  .card-title { font-weight: 600; font-size: 0.9rem; }
+  .card-meta { color: var(--muted); font-size: 0.78rem; }
+  .badge {
+    display: inline-block; background: #2a2e37; color: var(--text);
+    padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.72rem; margin: 0.1rem 0.2rem 0.1rem 0;
+  }
+  .badge.flatrate { background: #1e4620; color: #8fd98f; }
+  .badge.none { background: #442222; color: #f5a0a0; }
+  .badge.genre { background: #2e2a40; color: #c7b8f5; }
+  .badge.status { background: var(--accent); color: #0f1115; font-weight: 700; }
+  .stars { font-size: 0.9rem; color: #3a3f4a; }
+  .stars .filled { color: #f5c518; }
+  #not-found { color: #f5a0a0; }
+  #empty { color: var(--muted); }
+</style>
+</head>
+<body>
+  <h1 id="page-title">🎬 Watchlist</h1>
+  <div class="sub" id="page-sub">Oeffentliche, schreibgeschuetzte Ansicht - lade...</div>
+  <div id="not-found" style="display:none">Dieser Link ist ungueltig oder wurde vom Besitzer deaktiviert.</div>
+  <div id="empty" style="display:none">Diese Watchlist ist noch leer.</div>
+  <div id="grid" class="grid"></div>
+
+<script>
+function providerBadges(providers) {
+  if (!providers || providers.available === false) {
+    return '<span class="badge none">Nicht verfuegbar</span>';
+  }
+  const all = [...(providers.flatrate || []), ...(providers.free || []), ...(providers.ads || [])];
+  if (all.length === 0) {
+    return '<span class="badge none">Kein Abo-Stream (ggf. Kauf/Leihe)</span>';
+  }
+  return all.map(p => `<span class="badge flatrate">${p.name}</span>`).join("");
+}
+
+function genreBadges(genres) {
+  if (!genres || genres.length === 0) return "";
+  return genres.map(g => `<span class="badge genre">${g}</span>`).join("");
+}
+
+function starRow(rating) {
+  if (!rating) return "";
+  let html = '<div class="stars">';
+  for (let i = 1; i <= 5; i++) html += `<span class="${rating >= i ? "filled" : ""}">★</span>`;
+  html += "</div>";
+  return html;
+}
+
+const STATUS_LABELS = { geplant: "Geplant", schaue: "Am Schauen", fertig: "Fertig" };
+
+function renderCard(item) {
+  return `
+    <div class="card">
+      ${item.poster_url ? `<img src="${item.poster_url}" alt="">` : ""}
+      <div class="card-body">
+        <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
+        <div class="card-meta">${item.media_type === "movie" ? "Film" : "Serie"}</div>
+        <div><span class="badge status">${STATUS_LABELS[item.status] || item.status}</span></div>
+        <div>${genreBadges(item.genres)}</div>
+        ${starRow(item.rating)}
+        <div>${providerBadges(item.providers)}</div>
+      </div>
+    </div>`;
+}
+
+async function load() {
+  // Token is the last path segment of /share/<token>.
+  const token = window.location.pathname.split("/").filter(Boolean).pop();
+  try {
+    const res = await fetch(`/api/public/${encodeURIComponent(token)}`);
+    if (!res.ok) {
+      document.getElementById("not-found").style.display = "block";
+      document.getElementById("page-sub").style.display = "none";
+      return;
+    }
+    const data = await res.json();
+    document.getElementById("page-title").textContent = `🎬 Watchlist von ${data.username}`;
+    document.getElementById("page-sub").textContent = "Oeffentliche, schreibgeschuetzte Ansicht.";
+
+    if (data.items.length === 0) {
+      document.getElementById("empty").style.display = "block";
+      return;
+    }
+    document.getElementById("grid").innerHTML = data.items.map(renderCard).join("");
+  } catch (e) {
+    document.getElementById("not-found").style.display = "block";
+    document.getElementById("not-found").textContent = "Fehler beim Laden: " + e.message;
+    document.getElementById("page-sub").style.display = "none";
+  }
+}
+
+load();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import os
+import secrets
 from datetime import date, datetime
 from typing import Optional
 
@@ -193,6 +194,7 @@ def on_shutdown() -> None:
 class AddItemRequest(BaseModel):
     tmdb_id: int
     media_type: str  # "movie" | "tv"
+    shared: bool = False  # True = add to the server-wide shared/family list instead of this account's own
 
 
 class UpdateItemRequest(BaseModel):
@@ -217,6 +219,43 @@ class NotificationSettings(BaseModel):
     ntfy_topic: Optional[str] = None
 
 
+class PublicShareSettings(BaseModel):
+    enabled: bool
+    regenerate: bool = False  # only meaningful with enabled=True: issue a new token, invalidating the old link
+
+
+class PublicWatchlistItemOut(BaseModel):
+    """Deliberately a smaller shape than WatchlistItemOut: no notes (those
+    feel more private than the rest, even for a list the account owner
+    chose to share), and no internal id (nothing here is editable anyway).
+    """
+    title: str
+    media_type: str
+    year: Optional[str]
+    poster_url: Optional[str]
+    overview: Optional[str]
+    providers: Optional[dict]
+    status: str
+    rating: Optional[int]
+    genres: list[str]
+    release_date: Optional[str]
+
+
+def _to_public_out(item: WatchlistItem) -> PublicWatchlistItemOut:
+    return PublicWatchlistItemOut(
+        title=item.title,
+        media_type=item.media_type,
+        year=item.year,
+        poster_url=item.poster_url,
+        overview=item.overview,
+        providers=json.loads(item.providers_json) if item.providers_json else None,
+        status=item.status or "geplant",
+        rating=item.rating,
+        genres=json.loads(item.genres_json) if item.genres_json else [],
+        release_date=item.release_date,
+    )
+
+
 class SuggestRequest(BaseModel):
     to_username: str
 
@@ -239,6 +278,8 @@ class WatchlistItemOut(BaseModel):
     release_date: Optional[str]
     watched_season: Optional[int]
     watched_episode: Optional[int]
+    is_shared: bool
+    added_by_username: Optional[str]
     added_at: str
 
 
@@ -253,7 +294,7 @@ class SuggestionOut(BaseModel):
     created_at: str
 
 
-def _to_out(item: WatchlistItem) -> WatchlistItemOut:
+def _to_out(item: WatchlistItem, added_by_username: Optional[str] = None) -> WatchlistItemOut:
     return WatchlistItemOut(
         id=item.id,
         tmdb_id=item.tmdb_id,
@@ -272,6 +313,8 @@ def _to_out(item: WatchlistItem) -> WatchlistItemOut:
         release_date=item.release_date,
         watched_season=item.watched_season,
         watched_episode=item.watched_episode,
+        is_shared=item.is_shared,
+        added_by_username=added_by_username if item.is_shared else None,
         added_at=item.added_at.isoformat(),
     )
 
@@ -289,13 +332,32 @@ def _make_watchlist_item(user_id: int, details: dict) -> WatchlistItem:
     return item
 
 
-def _get_own_item_or_404(session, item_id: int, user: User) -> WatchlistItem:
-    """Fetch a watchlist item and make sure it belongs to the logged-in
-    account. An item that exists but belongs to someone else is reported as
-    404, not 403 - don't reveal that the id exists on another account.
+def _resolve_added_by(session, item: WatchlistItem) -> Optional[str]:
+    """Username to show as "hinzugefuegt von ..." for a shared-list item.
+    Only ever looked up for is_shared items (see _to_out), so this is a
+    single extra query at most, not an N+1 concern for the single-item
+    endpoints that call it.
+    """
+    if not item.is_shared or not item.user_id:
+        return None
+    owner = session.get(User, item.user_id)
+    return owner.username if owner else None
+
+
+def _get_accessible_item_or_404(session, item_id: int, user: User) -> WatchlistItem:
+    """Fetch a watchlist item and make sure the logged-in account may see/
+    edit it: either it's on the shared/family list (is_shared=True, visible
+    and editable by every account), or it belongs to this account
+    personally. An item that exists but belongs to someone else's personal
+    list is reported as 404, not 403 - don't reveal that the id exists on
+    another account.
     """
     item = session.get(WatchlistItem, item_id)
-    if not item or item.user_id != user.id:
+    if not item:
+        raise HTTPException(status_code=404, detail="Nicht gefunden.")
+    if item.is_shared:
+        return item
+    if item.user_id != user.id:
         raise HTTPException(status_code=404, detail="Nicht gefunden.")
     return item
 
@@ -368,11 +430,32 @@ async def search(q: str, current_user: User = Depends(auth.get_current_user)):
 
 
 @app.get("/api/watchlist")
-def list_watchlist(current_user: User = Depends(auth.get_current_user)) -> list[WatchlistItemOut]:
+def list_watchlist(
+    scope: str = "mine", current_user: User = Depends(auth.get_current_user)
+) -> list[WatchlistItemOut]:
+    """scope=mine (default): this account's own, personal items. scope=shared:
+    the single server-wide shared/family list, visible identically to every
+    account.
+    """
+    if scope not in ("mine", "shared"):
+        raise HTTPException(status_code=400, detail="scope muss 'mine' oder 'shared' sein.")
+
     with get_session() as session:
+        if scope == "shared":
+            items = session.exec(
+                select(WatchlistItem)
+                .where(WatchlistItem.is_shared == True)  # noqa: E712 - SQLModel/SQLAlchemy wants `== True`
+                .order_by(WatchlistItem.added_at.desc())
+            ).all()
+            usernames = {
+                u.id: u.username
+                for u in session.exec(select(User)).all()
+            }
+            return [_to_out(i, added_by_username=usernames.get(i.user_id)) for i in items]
+
         items = session.exec(
             select(WatchlistItem)
-            .where(WatchlistItem.user_id == current_user.id)
+            .where(WatchlistItem.user_id == current_user.id, WatchlistItem.is_shared == False)  # noqa: E712
             .order_by(WatchlistItem.added_at.desc())
         ).all()
         return [_to_out(i) for i in items]
@@ -386,15 +469,16 @@ async def add_to_watchlist(
         raise HTTPException(status_code=400, detail="media_type muss 'movie' oder 'tv' sein.")
 
     with get_session() as session:
-        existing = session.exec(
-            select(WatchlistItem).where(
-                WatchlistItem.user_id == current_user.id,
-                WatchlistItem.tmdb_id == req.tmdb_id,
-                WatchlistItem.media_type == req.media_type,
-            )
-        ).first()
+        existing_query = select(WatchlistItem).where(
+            WatchlistItem.tmdb_id == req.tmdb_id,
+            WatchlistItem.media_type == req.media_type,
+            WatchlistItem.is_shared == req.shared,  # noqa: E712
+        )
+        if not req.shared:
+            existing_query = existing_query.where(WatchlistItem.user_id == current_user.id)
+        existing = session.exec(existing_query).first()
         if existing:
-            return _to_out(existing)
+            return _to_out(existing, added_by_username=_resolve_added_by(session, existing))
 
         try:
             details = await tmdb.get_details(req.media_type, req.tmdb_id)
@@ -402,6 +486,7 @@ async def add_to_watchlist(
             raise HTTPException(status_code=500, detail=str(e))
 
         item = _make_watchlist_item(current_user.id, details)
+        item.is_shared = req.shared
 
         # Fetch and cache default-region (DE) providers right away so the
         # watchlist view doesn't need a round-trip per item on every load.
@@ -415,7 +500,7 @@ async def add_to_watchlist(
         session.add(item)
         session.commit()
         session.refresh(item)
-        return _to_out(item)
+        return _to_out(item, added_by_username=current_user.username if item.is_shared else None)
 
 
 @app.patch("/api/watchlist/{item_id}")
@@ -440,19 +525,19 @@ def update_watchlist_item(
             raise HTTPException(status_code=400, detail=f"{field} darf nicht negativ sein.")
 
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
         for field, value in updates.items():
             setattr(item, field, value)
         session.add(item)
         session.commit()
         session.refresh(item)
-        return _to_out(item)
+        return _to_out(item, added_by_username=_resolve_added_by(session, item))
 
 
 @app.delete("/api/watchlist/{item_id}")
 def delete_from_watchlist(item_id: int, current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
         session.delete(item)
         session.commit()
     return {"ok": True}
@@ -468,7 +553,7 @@ async def refresh_providers(
     case TMDb's metadata changed since the item was added.
     """
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
         try:
             providers = await tmdb.get_watch_providers(item.media_type, item.tmdb_id)
@@ -490,7 +575,7 @@ async def refresh_providers(
         session.add(item)
         session.commit()
         session.refresh(item)
-        return _to_out(item)
+        return _to_out(item, added_by_username=_resolve_added_by(session, item))
 
 
 @app.get("/api/watchlist/{item_id}/providers")
@@ -502,7 +587,7 @@ async def providers_for_region(
     availability there. Not cached, always a live TMDb call.
     """
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
     if not region or len(region) != 2:
         raise HTTPException(status_code=400, detail="region muss ein 2-Buchstaben-Laendercode sein, z.B. 'US'.")
@@ -521,7 +606,7 @@ async def providers_for_common_regions(item_id: int, current_user: User = Depend
     country, so it's cheap enough to run on every click.
     """
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
     codes = [code for code, _ in COMMON_REGIONS]
     labels = dict(COMMON_REGIONS)
@@ -542,7 +627,7 @@ async def item_trailer(item_id: int, current_user: User = Depends(auth.get_curre
     columns/invalidation logic for data that barely ever changes anyway.
     """
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
     try:
         key = await tmdb.get_trailer_key(item.media_type, item.tmdb_id)
@@ -557,7 +642,7 @@ async def item_similar(item_id: int, current_user: User = Depends(auth.get_curre
     """Titles TMDb recommends alongside this one - same shape as /api/search
     results, so the web UI can reuse its result-card + "+ Watchlist" logic."""
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
     try:
         return await tmdb.get_recommendations(item.media_type, item.tmdb_id)
@@ -566,21 +651,26 @@ async def item_similar(item_id: int, current_user: User = Depends(auth.get_curre
 
 
 @app.get("/api/watchlist/export")
-def export_watchlist(format: str = "json", current_user: User = Depends(auth.get_current_user)):
-    """Download the logged-in account's own watchlist as JSON or CSV - a
-    simple personal backup/portability option, independent of the server's
-    own (undocumented-here, admin-run) SQLite file backup.
+def export_watchlist(
+    format: str = "json", scope: str = "mine", current_user: User = Depends(auth.get_current_user)
+):
+    """Download a watchlist as JSON or CSV - a simple personal backup/
+    portability option, independent of the server's own (undocumented-here,
+    admin-run) SQLite file backup. scope=mine (default): this account's own
+    personal items only. scope=shared: the server-wide shared list.
     """
     if format not in ("json", "csv"):
         raise HTTPException(status_code=400, detail="format muss 'json' oder 'csv' sein.")
+    if scope not in ("mine", "shared"):
+        raise HTTPException(status_code=400, detail="scope muss 'mine' oder 'shared' sein.")
 
     with get_session() as session:
-        items = session.exec(
-            select(WatchlistItem)
-            .where(WatchlistItem.user_id == current_user.id)
-            .order_by(WatchlistItem.added_at.desc())
-        ).all()
-        rows = [_to_out(i).model_dump() for i in items]
+        query = select(WatchlistItem).where(WatchlistItem.is_shared == (scope == "shared"))  # noqa: E712
+        if scope == "mine":
+            query = query.where(WatchlistItem.user_id == current_user.id)
+        items = session.exec(query.order_by(WatchlistItem.added_at.desc())).all()
+        usernames = {u.id: u.username for u in session.exec(select(User)).all()} if scope == "shared" else {}
+        rows = [_to_out(i, added_by_username=usernames.get(i.user_id)).model_dump() for i in items]
 
     if format == "json":
         return JSONResponse(
@@ -593,7 +683,7 @@ def export_watchlist(format: str = "json", current_user: User = Depends(auth.get
     fieldnames = [
         "id", "tmdb_id", "media_type", "title", "original_title", "year",
         "status", "rating", "notes", "genres", "release_date",
-        "watched_season", "watched_episode", "added_at",
+        "watched_season", "watched_episode", "added_by_username", "added_at",
     ]
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
@@ -608,6 +698,67 @@ def export_watchlist(format: str = "json", current_user: User = Depends(auth.get
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=watchlist.csv"},
     )
+
+
+# ---------- Public read-only share link (opt-in, unauthenticated) ----------
+
+
+@app.get("/api/account/public-share")
+def get_public_share(current_user: User = Depends(auth.get_current_user)):
+    return {"enabled": bool(current_user.public_share_token), "token": current_user.public_share_token}
+
+
+@app.put("/api/account/public-share")
+def set_public_share(req: PublicShareSettings, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        if req.enabled:
+            if not user.public_share_token or req.regenerate:
+                # A collision is astronomically unlikely (32 random bytes),
+                # but loop just in case rather than trust that blindly.
+                while True:
+                    candidate = secrets.token_urlsafe(32)
+                    clash = session.exec(
+                        select(User).where(User.public_share_token == candidate)
+                    ).first()
+                    if not clash:
+                        break
+                user.public_share_token = candidate
+        else:
+            user.public_share_token = None
+        session.add(user)
+        session.commit()
+        return {"enabled": bool(user.public_share_token), "token": user.public_share_token}
+
+
+@app.get("/api/public/{token}")
+def public_watchlist(token: str):
+    """Unauthenticated: knowing the token is the only access control. Only
+    ever returns the one account's own personal list (never the shared
+    list, never other accounts' data) - and only if that account currently
+    has sharing enabled (public_share_token set).
+    """
+    with get_session() as session:
+        user = session.exec(select(User).where(User.public_share_token == token)).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="Nicht gefunden oder nicht mehr freigegeben.")
+
+        items = session.exec(
+            select(WatchlistItem)
+            .where(WatchlistItem.user_id == user.id, WatchlistItem.is_shared == False)  # noqa: E712
+            .order_by(WatchlistItem.added_at.desc())
+        ).all()
+        return {"username": user.username, "items": [_to_public_out(i).model_dump() for i in items]}
+
+
+@app.get("/share/{token}")
+def public_share_page(token: str):
+    """Serves the same static page regardless of whether `token` is valid -
+    the page itself calls GET /api/public/{token} and shows a "not found"
+    state client-side if it 404s, so an invalid/revoked link doesn't leak
+    anything through a different server response shape.
+    """
+    return FileResponse("app/static/public.html")
 
 
 # ---------- Account settings: subscribed streaming services ----------
@@ -673,7 +824,7 @@ def suggest_to_user(
     item_id: int, req: SuggestRequest, current_user: User = Depends(auth.get_current_user)
 ):
     with get_session() as session:
-        item = _get_own_item_or_404(session, item_id, current_user)
+        item = _get_accessible_item_or_404(session, item_id, current_user)
 
         target = session.exec(select(User).where(User.username == req.to_username)).first()
         if not target:
