@@ -190,8 +190,14 @@ Edition / Nightly deaktivieren.
 2. Kostenlosen Account auf https://addons.mozilla.org/developers/ anlegen
 3. "Submit a New Add-on" -> "On your own" (unlisted, nur fuer dich, landet
    nicht im oeffentlichen Store) -> zip hochladen
-4. Mozilla signiert automatisch -> du bekommst eine `.xpi`-Datei zum Download
-5. Diese `.xpi` in Firefox Desktop per Drag&Drop installieren
+4. Mozilla fragt beim Upload nach der Datenerhebungs-Deklaration
+   (`data_collection_permissions` im Manifest, seit November 2025 fuer alle
+   neuen Add-ons Pflicht): die Erweiterung ist dort bereits ehrlich als
+   `authenticationInfo` (Login-Zugangsdaten) + `searchTerms` (Suchbegriffe)
+   deklariert - beides geht ausschliesslich an den von dir selbst
+   eingetragenen Backend-Server, nirgendwo sonst hin.
+5. Mozilla signiert automatisch -> du bekommst eine `.xpi`-Datei zum Download
+6. Diese `.xpi` in Firefox Desktop per Drag&Drop installieren
 
 ### Firefox fuer Android
 
