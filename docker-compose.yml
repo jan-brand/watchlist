@@ -12,6 +12,9 @@ services:
       - TMDB_API_KEY=${TMDB_API_KEY}
       - TMDB_REGION=${TMDB_REGION:-DE}
       - API_KEY=${API_KEY}
+      - AUTH_USERNAME=${AUTH_USERNAME}
+      - AUTH_PASSWORD=${AUTH_PASSWORD}
+      - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-true}
       # Hours between automatic DE-availability refreshes for every
       # watchlist item. Set to 0 to disable and rely only on the manual
       # "Neu pruefen" button.

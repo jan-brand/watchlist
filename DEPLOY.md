@@ -65,11 +65,15 @@ In der `.env` ausfuellen:
 
 - `TMDB_API_KEY` - kostenloser Key von https://www.themoviedb.org/settings/api
   (Account anlegen -> Einstellungen -> API -> "API Key (v3 auth)")
-- `API_KEY` - langer Zufallswert, generieren mit:
+- `API_KEY` - langer Zufallswert fuer die Firefox-Erweiterung/API, generieren mit:
   ```bash
   openssl rand -hex 24
   ```
   (Ausgabe in die `.env` bei `API_KEY=` einfuegen)
+- `AUTH_USERNAME` / `AUTH_PASSWORD` - Login fuer die Web-UI (frei waehlbar,
+  sicheres Passwort verwenden - die Seite ist oeffentlich erreichbar)
+- `AUTH_COOKIE_SECURE` auf `true` lassen (so bleibt es, weil hier hinter
+  Apache/HTTPS deployt wird)
 - `TMDB_REGION` kann auf `DE` stehen bleiben
 - `REFRESH_INTERVAL_HOURS` kann auf `24` stehen bleiben
 
@@ -125,9 +129,9 @@ curl -s https://watchlist.services.jan-brand.space/api/health
 
 Erwartete Ausgabe: `{"status":"ok"}`
 
-Im Browser: https://watchlist.services.jan-brand.space/ oeffnen, oben den
-`X-API-Key` (den Wert aus deiner `.env`) eingeben, dann suchen & hinzufuegen
-testen.
+Im Browser: https://watchlist.services.jan-brand.space/ oeffnen, mit
+`AUTH_USERNAME`/`AUTH_PASSWORD` aus deiner `.env` einloggen, dann suchen &
+hinzufuegen testen.
 
 ## 8) Firefox-Erweiterung konfigurieren
 

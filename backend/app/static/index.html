@@ -22,12 +22,10 @@
   }
   h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
   .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.9rem; }
-  #auth-box { max-width: 420px; margin-bottom: 1.5rem; }
-  #auth-box input, #region-input {
+  input {
     background: var(--card); border: 1px solid #2a2e37; color: var(--text);
     padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.95rem;
   }
-  #auth-box input { width: 100%; }
   button {
     background: var(--accent); color: #0f1115; border: none;
     padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600;
@@ -59,53 +57,118 @@
   .region-search input { width: 70px; }
   #empty { color: var(--muted); margin-top: 2rem; }
   #region-result { font-size: 0.8rem; margin-top: 0.3rem; }
+
+  /* ---- Login screen ---- */
+  #login-screen {
+    max-width: 320px; margin: 10vh auto 0; display: flex; flex-direction: column; gap: 0.8rem;
+  }
+  #login-screen h1 { text-align: center; }
+  #login-screen input { width: 100%; }
+  #login-error { color: #f5a0a0; font-size: 0.85rem; min-height: 1.2em; }
+  #app { display: none; }
+  #topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 </style>
 </head>
 <body>
 
-<h1>🎬 Meine Watchlist</h1>
-<div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen.</div>
-
-<div id="auth-box">
-  <input id="api-key" type="password" placeholder="X-API-Key eingeben..." />
+<!-- Login screen: shown until /api/me confirms a valid session cookie -->
+<div id="login-screen">
+  <h1>🎬 Watchlist Login</h1>
+  <input id="login-username" placeholder="Benutzername" autocomplete="username" />
+  <input id="login-password" type="password" placeholder="Passwort" autocomplete="current-password" />
+  <button id="login-btn">Einloggen</button>
+  <div id="login-error"></div>
 </div>
 
-<div id="empty" style="display:none">Noch keine Eintraege. Fuege Titel ueber die Firefox-Erweiterung hinzu, oder hier suchen:</div>
+<div id="app">
+  <div id="topbar">
+    <h1 style="margin:0">🎬 Meine Watchlist</h1>
+    <button class="secondary" id="logout-btn">Logout</button>
+  </div>
+  <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen.</div>
 
-<div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
-  <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1; background: var(--card); border: 1px solid #2a2e37; color: var(--text); padding: 0.5rem 0.7rem; border-radius: 8px;" />
-  <button onclick="doSearch()">Suchen</button>
+  <div id="empty" style="display:none">Noch keine Eintraege. Fuege Titel ueber die Firefox-Erweiterung hinzu, oder hier suchen:</div>
+
+  <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
+    <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
+    <button onclick="doSearch()">Suchen</button>
+  </div>
+  <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
+
+  <div id="watchlist" class="grid"></div>
 </div>
-<div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
-
-<div id="watchlist" class="grid"></div>
 
 <script>
 const API_BASE = ""; // same origin
 
-function apiKey() {
-  return document.getElementById("api-key").value || localStorage.getItem("apiKey") || "";
-}
-document.getElementById("api-key").addEventListener("input", (e) => {
-  localStorage.setItem("apiKey", e.target.value);
-});
-window.addEventListener("load", () => {
-  const saved = localStorage.getItem("apiKey");
-  if (saved) document.getElementById("api-key").value = saved;
-  loadWatchlist();
-});
-
+// Every request relies on the httponly session cookie set by /api/login -
+// fetch sends cookies automatically for same-origin requests, no header
+// needed here (unlike the Firefox extension, which uses an X-API-Key
+// header instead since it can't easily rely on cookies).
 async function api(path, options = {}) {
   const res = await fetch(API_BASE + path, {
     ...options,
-    headers: { "Content-Type": "application/json", "X-API-Key": apiKey(), ...(options.headers || {}) },
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || res.statusText);
+    const err = new Error(body.detail || res.statusText);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
+
+function showApp() {
+  document.getElementById("login-screen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  loadWatchlist();
+}
+
+function showLogin(message) {
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("app").style.display = "none";
+  document.getElementById("login-error").textContent = message || "";
+}
+
+async function checkSession() {
+  try {
+    await api("/api/me");
+    showApp();
+  } catch (e) {
+    showLogin();
+  }
+}
+
+async function doLogin() {
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  const errEl = document.getElementById("login-error");
+  errEl.textContent = "";
+  try {
+    await api("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    document.getElementById("login-password").value = "";
+    showApp();
+  } catch (e) {
+    errEl.textContent = e.message || "Login fehlgeschlagen.";
+  }
+}
+
+async function doLogout() {
+  try { await api("/api/logout", { method: "POST" }); } catch (e) {}
+  showLogin();
+}
+
+document.getElementById("login-btn").addEventListener("click", doLogin);
+document.getElementById("logout-btn").addEventListener("click", doLogout);
+document.getElementById("login-password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLogin();
+});
+document.getElementById("login-username").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLogin();
+});
+
+window.addEventListener("load", checkSession);
 
 function providerBadges(providers) {
   if (!providers || providers.available === false) {
@@ -127,6 +190,7 @@ async function loadWatchlist() {
     empty.style.display = items.length === 0 ? "block" : "none";
     list.innerHTML = items.map(renderCard).join("");
   } catch (e) {
+    if (e.status === 401) { showLogin(); return; }
     list.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
   }
 }
@@ -196,6 +260,7 @@ async function doSearch() {
         </div>
       </div>`).join("");
   } catch (e) {
+    if (e.status === 401) { showLogin(); return; }
     results.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
   }
 }

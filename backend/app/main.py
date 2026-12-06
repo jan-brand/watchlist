@@ -5,14 +5,14 @@ import os
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import select
 
-from . import tmdb
+from . import auth, tmdb
 from .auth import require_api_key
 from .db import WatchlistItem, get_session, init_db
 
@@ -108,6 +108,11 @@ class AddItemRequest(BaseModel):
     media_type: str  # "movie" | "tv"
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
 class WatchlistItemOut(BaseModel):
     id: int
     tmdb_id: int
@@ -136,6 +141,41 @@ def _to_out(item: WatchlistItem) -> WatchlistItemOut:
         providers_checked_at=item.providers_checked_at.isoformat() if item.providers_checked_at else None,
         added_at=item.added_at.isoformat(),
     )
+
+
+# ---------- Login (web UI session, separate from the extension's API key) ----------
+
+
+@app.post("/api/login")
+def login(req: LoginRequest, response: Response):
+    if not auth.check_login(req.username, req.password):
+        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch.")
+
+    token = auth.create_session()
+    response.set_cookie(
+        key=auth.SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        secure=auth.COOKIE_SECURE,
+        samesite="lax",
+        max_age=auth.SESSION_TTL_SECONDS,
+        path="/",
+    )
+    return {"ok": True}
+
+
+@app.post("/api/logout")
+def logout(response: Response, watchlist_session: Optional[str] = Cookie(default=None)):
+    auth.destroy_session(watchlist_session)
+    response.delete_cookie(auth.SESSION_COOKIE_NAME, path="/")
+    return {"ok": True}
+
+
+@app.get("/api/me", dependencies=[Depends(require_api_key)])
+def me():
+    """Used by the web UI on load to check whether it's already logged in
+    (valid session cookie) or needs to show the login form."""
+    return {"ok": True}
 
 
 # ---------- Search (TMDb passthrough) ----------

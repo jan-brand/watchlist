@@ -65,7 +65,7 @@ cd watchlist
 
 # 3) Konfiguration anlegen
 cp .env.example .env
-nano .env   # TMDB_API_KEY + API_KEY eintragen (siehe Schritt 1 oben)
+nano .env   # TMDB_API_KEY, API_KEY, AUTH_USERNAME, AUTH_PASSWORD eintragen (siehe Schritt 1 oben)
 
 # 4) Backend-Container starten (bindet nur 127.0.0.1:8000)
 docker compose up -d --build
@@ -84,9 +84,18 @@ erreichbar.
 
 ### Wichtig: oeffentlicher Zugriff absichern
 
-Der Server ist oeffentlich erreichbar. Der Service selbst verlangt bei
-**jedem** API-Aufruf den Header `X-API-Key` (der Wert aus deiner `.env`) -
-ohne den Key bekommt man nur HTTP 401. Dazu kommt:
+Der Server ist oeffentlich erreichbar. Zwei getrennte Zugaenge schuetzen
+die Watchlist:
+
+- **Web-UI** (`https://watchlist.services.jan-brand.space/`): zeigt zuerst
+  eine Login-Maske, Zugangsdaten sind `AUTH_USERNAME`/`AUTH_PASSWORD` aus
+  deiner `.env`. Nach erfolgreichem Login setzt der Server ein `httponly`-
+  Session-Cookie (30 Tage gueltig).
+- **API / Firefox-Erweiterung**: verlangt bei jedem Aufruf den Header
+  `X-API-Key` (der Wert aus `API_KEY` in deiner `.env`) - ohne den Key gibt
+  es nur HTTP 401.
+
+Dazu kommt:
 
 1. **HTTPS**: der Apache-vHost + `certbot --apache` terminieren TLS fuer
    `watchlist.services.jan-brand.space`.
@@ -139,10 +148,15 @@ Danach: Erweiterungs-Icon klicken -> Titel suchen -> "+ Watchlist" klicken.
 
 ## API-Uebersicht (fuer eigene Erweiterungen/Skripte)
 
-Alle Endpunkte (ausser `/api/health`) benoetigen den Header `X-API-Key: <dein-key>`.
+Alle Endpunkte (ausser `/api/health`, `/api/login`) benoetigen entweder den
+Header `X-API-Key: <dein-key>` oder ein gueltiges Session-Cookie aus
+`/api/login`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
+| POST | `/api/login` | `{username, password}` -> setzt Session-Cookie (fuer die Web-UI) |
+| POST | `/api/logout` | Session-Cookie invalidieren |
+| GET | `/api/me` | Prueft, ob eingeloggt (per Cookie oder API-Key) |
 | GET | `/api/search?q=matrix` | TMDb-Suche (Filme + Serien) |
 | GET | `/api/watchlist` | Watchlist mit gecachten DE-Anbietern |
 | POST | `/api/watchlist` | `{tmdb_id, media_type}` hinzufuegen |
@@ -163,8 +177,11 @@ Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
 
 ## Bekannte Grenzen des Prototyps
 
-- **Ein Nutzer, ein API-Key**: kein Mehrbenutzer-Login, der Key schuetzt die
-  komplette Watchlist als Ganzes.
+- **Ein Nutzer, ein Login**: `AUTH_USERNAME`/`AUTH_PASSWORD` sind ein
+  einzelnes Konto fuer die Web-UI, kein echtes Mehrbenutzer-System.
+  Sessions liegen im Arbeitsspeicher - ein Neustart des Backends loggt die
+  Web-UI aus (die Erweiterung ist davon nicht betroffen, sie nutzt weiter
+  den API-Key).
 - **TMDb-Daten sind nicht immer 100% exakt** (JustWatch-Datenbasis, kann bei
   neuen Titeln verzoegert oder luecenhaft sein).
 - **SQLite** reicht fuer eine private Watchlist locker aus, ist aber nicht
