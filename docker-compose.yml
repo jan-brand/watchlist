@@ -1,0 +1,20 @@
+services:
+  watchlist:
+    build: ./backend
+    container_name: watchlist-backend
+    restart: unless-stopped
+    ports:
+      # Change the host port / bind address as needed. For a first test you
+      # can leave this as-is and reach it at http://<vm-ip>:8000 . For real
+      # public use, put a reverse proxy with HTTPS (e.g. Caddy) in front and
+      # only expose 127.0.0.1:8000 here instead (see README).
+      - "8000:8000"
+    environment:
+      - TMDB_API_KEY=${TMDB_API_KEY}
+      - TMDB_REGION=${TMDB_REGION:-DE}
+      - API_KEY=${API_KEY}
+    volumes:
+      - watchlist_data:/app/data
+
+volumes:
+  watchlist_data:

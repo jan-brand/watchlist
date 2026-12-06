@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Watchlist Hinzufuegen",
+  "version": "1.0.0",
+  "description": "Filme und Serien direkt aus der Suche zu deiner Heimserver-Watchlist hinzufuegen.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png"
+    },
+    "default_title": "Zur Watchlist hinzufuegen"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "permissions": ["storage", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "watchlist-adder@home.local",
+      "strict_min_version": "109.0"
+    },
+    "gecko_android": {
+      "strict_min_version": "118.0"
+    }
+  }
+}

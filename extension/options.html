@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<title>Watchlist-Erweiterung: Einstellungen</title>
+<style>
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: #0f1115; color: #e8eaed; padding: 1.5rem; max-width: 480px;
+  }
+  h1 { font-size: 1.1rem; }
+  label { display: block; margin-top: 1rem; font-size: 0.85rem; color: #9aa0a6; }
+  input {
+    width: 100%; background: #1a1d24; border: 1px solid #2a2e37; color: #e8eaed;
+    padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.9rem; margin-top: 0.3rem;
+  }
+  button {
+    margin-top: 1.2rem; background: #6ea8fe; color: #0f1115; border: none;
+    padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer;
+  }
+  #saved { margin-left: 0.6rem; color: #8fd98f; font-size: 0.85rem; }
+  .hint { font-size: 0.78rem; color: #9aa0a6; margin-top: 0.4rem; }
+</style>
+</head>
+<body>
+  <h1>⚙️ Watchlist-Erweiterung einrichten</h1>
+  <label for="backendUrl">Backend-URL (deine Strato-VM)</label>
+  <input id="backendUrl" type="text" placeholder="https://watchlist.deine-domain.de" />
+  <div class="hint">Ohne abschliessenden Schraegstrich, z.B. https://watchlist.example.com oder http://1.2.3.4:8000</div>
+
+  <label for="apiKey">API-Key (gleicher Wert wie API_KEY in deiner .env)</label>
+  <input id="apiKey" type="password" placeholder="dein-api-key" />
+
+  <button id="save">Speichern</button>
+  <span id="saved" style="display:none">Gespeichert ✓</span>
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+"""Thin client around the free TMDb (themoviedb.org) API.
+
+TMDb is used for two things:
+1. Searching movies/series by title (multi-search).
+2. Looking up "watch providers" (which streaming service carries a title,
+   per country) via TMDb's /watch/providers endpoints. This data is sourced
+   from JustWatch and is free to use with a TMDb API key.
+"""
+import os
+from typing import Any, Optional
+
+import httpx
+
+TMDB_API_BASE = "https://api.themoviedb.org/3"
+TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w342"
+
+API_KEY = os.environ.get("TMDB_API_KEY", "")
+DEFAULT_REGION = os.environ.get("TMDB_REGION", "DE")
+
+
+class TMDbError(Exception):
+    pass
+
+
+def _client() -> httpx.AsyncClient:
+    if not API_KEY:
+        raise TMDbError(
+            "TMDB_API_KEY ist nicht gesetzt. Siehe README fuer die kostenlose "
+            "Registrierung auf themoviedb.org."
+        )
+    return httpx.AsyncClient(
+        base_url=TMDB_API_BASE,
+        params={"api_key": API_KEY, "language": "de-DE"},
+        timeout=10.0,
+    )
+
+
+def _poster_url(poster_path: Optional[str]) -> Optional[str]:
+    if not poster_path:
+        return None
+    return f"{TMDB_IMAGE_BASE}{poster_path}"
+
+
+async def _get(client: httpx.AsyncClient, path: str, **kwargs) -> dict[str, Any]:
+    """GET helper that turns any network/HTTP problem into a TMDbError with a
+    message that's actually useful to whoever's reading the API response,
+    instead of a bare 500 with a swallowed stack trace.
+    """
+    try:
+        resp = await client.get(path, **kwargs)
+    except httpx.HTTPError as e:
+        raise TMDbError(f"TMDb war nicht erreichbar: {e}") from e
+
+    if resp.status_code == 401:
+        raise TMDbError("TMDb hat den API-Key abgelehnt (401). Pruefe TMDB_API_KEY.")
+    if resp.status_code == 404:
+        raise TMDbError("TMDb: Titel nicht gefunden (404).")
+    try:
+        resp.raise_for_status()
+    except httpx.HTTPStatusError as e:
+        raise TMDbError(f"TMDb-Fehler (HTTP {resp.status_code}): {e}") from e
+
+    return resp.json()
+
+
+async def search_multi(query: str) -> list[dict[str, Any]]:
+    """Search movies and TV series by title, return a normalized list."""
+    async with _client() as client:
+        data = await _get(client, "/search/multi", params={"query": query, "include_adult": "false"})
+
+    results = []
+    for item in data.get("results", []):
+        media_type = item.get("media_type")
+        if media_type not in ("movie", "tv"):
+            continue
+        title = item.get("title") or item.get("name")
+        date = item.get("release_date") or item.get("first_air_date") or ""
+        results.append(
+            {
+                "tmdb_id": item["id"],
+                "media_type": media_type,
+                "title": title,
+                "original_title": item.get("original_title") or item.get("original_name"),
+                "year": date[:4] if date else None,
+                "overview": item.get("overview"),
+                "poster_url": _poster_url(item.get("poster_path")),
+            }
+        )
+    return results
+
+
+async def get_watch_providers(media_type: str, tmdb_id: int, region: Optional[str] = None) -> dict[str, Any]:
+    """Fetch streaming availability for one title in one region.
+
+    Returns a dict like:
+        {
+          "region": "DE",
+          "link": "https://www.themoviedb.org/movie/...",
+          "flatrate": [{"name": "Netflix", "logo_url": "..."}, ...],
+          "rent": [...],
+          "buy": [...],
+        }
+    or {"region": region, "available": False} if nothing was found.
+    """
+    region = (region or DEFAULT_REGION).upper()
+    path = f"/movie/{tmdb_id}/watch/providers" if media_type == "movie" else f"/tv/{tmdb_id}/watch/providers"
+
+    async with _client() as client:
+        data = await _get(client, path)
+
+    region_data = data.get("results", {}).get(region)
+    if not region_data:
+        return {"region": region, "available": False}
+
+    def _providers(key: str) -> list[dict[str, str]]:
+        return [
+            {"name": p["provider_name"], "logo_url": _poster_url(p.get("logo_path"))}
+            for p in region_data.get(key, [])
+        ]
+
+    return {
+        "region": region,
+        "available": True,
+        "link": region_data.get("link"),
+        "flatrate": _providers("flatrate"),
+        "rent": _providers("rent"),
+        "buy": _providers("buy"),
+        "free": _providers("free"),
+        "ads": _providers("ads"),
+    }
+
+
+async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:
+    """Fetch full title details (used when adding an item from its TMDb id)."""
+    path = f"/movie/{tmdb_id}" if media_type == "movie" else f"/tv/{tmdb_id}"
+    async with _client() as client:
+        item = await _get(client, path)
+
+    title = item.get("title") or item.get("name")
+    date = item.get("release_date") or item.get("first_air_date") or ""
+    return {
+        "tmdb_id": item["id"],
+        "media_type": media_type,
+        "title": title,
+        "original_title": item.get("original_title") or item.get("original_name"),
+        "year": date[:4] if date else None,
+        "overview": item.get("overview"),
+        "poster_url": _poster_url(item.get("poster_path")),
+    }

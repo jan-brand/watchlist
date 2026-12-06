@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<title>Watchlist</title>
+<style>
+  body {
+    width: 320px;
+    max-width: 92vw;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: #0f1115;
+    color: #e8eaed;
+    margin: 0;
+    padding: 0.75rem;
+  }
+  h2 { font-size: 0.95rem; margin: 0 0 0.5rem 0; }
+  #not-configured { color: #f5a0a0; font-size: 0.85rem; }
+  #not-configured a { color: #6ea8fe; }
+  .search-row { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
+  input[type=text] {
+    flex: 1; background: #1a1d24; border: 1px solid #2a2e37; color: #e8eaed;
+    padding: 0.4rem 0.6rem; border-radius: 8px; font-size: 0.9rem;
+  }
+  button {
+    background: #6ea8fe; color: #0f1115; border: none; padding: 0.4rem 0.7rem;
+    border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+  }
+  #results { display: flex; flex-direction: column; gap: 0.4rem; max-height: 360px; overflow-y: auto; }
+  .result {
+    display: flex; gap: 0.5rem; background: #1a1d24; border-radius: 8px; padding: 0.4rem;
+    align-items: center;
+  }
+  .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
+  .result .meta { flex: 1; min-width: 0; }
+  .result .title { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .result .sub { font-size: 0.75rem; color: #9aa0a6; }
+  .result button { flex-shrink: 0; font-size: 0.75rem; padding: 0.3rem 0.5rem; }
+  .result button.added { background: #2a2e37; color: #8fd98f; cursor: default; }
+  #status { font-size: 0.8rem; color: #9aa0a6; margin-top: 0.4rem; min-height: 1.1em; }
+  #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: #6ea8fe; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+  <h2>🎬 Zur Watchlist hinzufuegen</h2>
+  <div id="not-configured" style="display:none">
+    Backend ist noch nicht konfiguriert. <a href="#" id="open-options">Jetzt einrichten</a>.
+  </div>
+  <div id="main" style="display:none">
+    <div class="search-row">
+      <input type="text" id="query" placeholder="Film/Serie suchen..." autofocus />
+      <button id="search-btn">Suchen</button>
+    </div>
+    <div id="results"></div>
+    <div id="status"></div>
+  </div>
+  <a id="open-watchlist" href="#">Watchlist oeffnen</a>
+  <script src="popup.js"></script>
+</body>
+</html>
