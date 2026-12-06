@@ -44,6 +44,16 @@ _PBKDF2_ITERATIONS = 200_000
 # out rather than silently keeping stale sessions valid forever.
 _sessions: dict[str, dict] = {}
 
+# Two-factor login is a two-step exchange: POST /api/login with a correct
+# password for a 2FA-enabled account doesn't issue a real session yet - it
+# issues one of these short-lived pending tokens instead, which the client
+# then has to exchange for a real session at POST /api/login/totp together
+# with a valid TOTP code. Also in-memory/ephemeral by design, same
+# reasoning as _sessions above.
+_PENDING_2FA_TTL_SECONDS = 5 * 60
+_MAX_2FA_ATTEMPTS = 5
+_pending_2fa: dict[str, dict] = {}
+
 
 # ---------- Password hashing ----------
 
@@ -89,6 +99,53 @@ def _resolve_user_id(token: Optional[str]) -> Optional[int]:
         _sessions.pop(token, None)
         return None
     return session["user_id"]
+
+
+# ---------- Pending two-factor login exchange ----------
+
+
+def create_pending_2fa(user_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    _pending_2fa[token] = {"user_id": user_id, "expiry": time.time() + _PENDING_2FA_TTL_SECONDS, "attempts": 0}
+    return token
+
+
+def peek_pending_2fa(token: Optional[str]) -> Optional[int]:
+    """Look up which account a pending-2FA token belongs to, without
+    consuming it - call this before checking the submitted code, so a wrong
+    code can still be retried (up to register_2fa_attempt's limit) rather
+    than forcing a fresh login on every typo.
+    """
+    if not token:
+        return None
+    entry = _pending_2fa.get(token)
+    if not entry:
+        return None
+    if entry["expiry"] < time.time():
+        _pending_2fa.pop(token, None)
+        return None
+    return entry["user_id"]
+
+
+def register_2fa_attempt(token: str) -> bool:
+    """Call after a failed TOTP code check. Returns True if the pending
+    token is still usable (try again), or False if it just got invalidated
+    for too many failed attempts (_MAX_2FA_ATTEMPTS) - bounds brute-forcing
+    the 6-digit code within the token's 5-minute lifetime.
+    """
+    entry = _pending_2fa.get(token)
+    if not entry:
+        return False
+    entry["attempts"] += 1
+    if entry["attempts"] >= _MAX_2FA_ATTEMPTS:
+        _pending_2fa.pop(token, None)
+        return False
+    return True
+
+
+def consume_pending_2fa(token: Optional[str]) -> None:
+    if token:
+        _pending_2fa.pop(token, None)
 
 
 # ---------- FastAPI dependency ----------

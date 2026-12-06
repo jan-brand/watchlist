@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import select
 
-from . import auth, notifications, tmdb
+from . import auth, notifications, tmdb, totp
 from .db import (
     SUGGESTION_ACCEPTED,
     SUGGESTION_DISMISSED,
@@ -365,14 +365,7 @@ def _get_accessible_item_or_404(session, item_id: int, user: User) -> WatchlistI
 # ---------- Login (per-account session; accounts are created via the CLI, see app/manage.py) ----------
 
 
-@app.post("/api/login")
-def login(req: LoginRequest, response: Response):
-    with get_session() as session:
-        user = session.exec(select(User).where(User.username == req.username)).first()
-
-    if not user or not auth.verify_password(req.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch.")
-
+def _issue_session(response: Response, user: User) -> dict:
     token = auth.create_session(user.id)
     response.set_cookie(
         key=auth.SESSION_COOKIE_NAME,
@@ -388,6 +381,57 @@ def login(req: LoginRequest, response: Response):
     # (a moz-extension:// context can't rely on this cookie being sent).
     # The web UI ignores this field and relies on the cookie instead.
     return {"ok": True, "token": token, "username": user.username}
+
+
+class TotpLoginRequest(BaseModel):
+    pending_token: str
+    code: str
+
+
+@app.post("/api/login")
+def login(req: LoginRequest, response: Response):
+    with get_session() as session:
+        user = session.exec(select(User).where(User.username == req.username)).first()
+
+    if not user or not auth.verify_password(req.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch.")
+
+    if user.totp_enabled:
+        # Password was correct, but this account also requires a TOTP code -
+        # don't issue a real session yet. The client exchanges this
+        # short-lived pending_token for a session at POST /api/login/totp.
+        pending_token = auth.create_pending_2fa(user.id)
+        return {"ok": True, "requires_totp": True, "pending_token": pending_token}
+
+    return _issue_session(response, user)
+
+
+@app.post("/api/login/totp")
+def login_totp(req: TotpLoginRequest, response: Response):
+    """Second step of login for a 2FA-enabled account: exchanges the
+    pending_token from POST /api/login plus a valid TOTP code for a real
+    session, identically to a normal login's result.
+    """
+    user_id = auth.peek_pending_2fa(req.pending_token)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Anmeldevorgang abgelaufen. Bitte erneut einloggen.")
+
+    with get_session() as session:
+        user = session.get(User, user_id)
+
+    if not user or not user.totp_enabled or not user.totp_secret:
+        auth.consume_pending_2fa(req.pending_token)
+        raise HTTPException(status_code=401, detail="Ungueltiger Anmeldevorgang. Bitte erneut einloggen.")
+
+    if not totp.verify_totp(user.totp_secret, req.code):
+        if not auth.register_2fa_attempt(req.pending_token):
+            raise HTTPException(
+                status_code=401, detail="Zu viele Fehlversuche. Bitte erneut einloggen."
+            )
+        raise HTTPException(status_code=401, detail="Code falsch oder abgelaufen.")
+
+    auth.consume_pending_2fa(req.pending_token)
+    return _issue_session(response, user)
 
 
 @app.post("/api/logout")
@@ -804,6 +848,74 @@ def set_notification_settings(req: NotificationSettings, current_user: User = De
         session.add(user)
         session.commit()
     return {"ok": True}
+
+
+# ---------- Account settings: two-factor login (TOTP) ----------
+
+
+class TotpConfirmRequest(BaseModel):
+    code: str
+
+
+class TotpDisableRequest(BaseModel):
+    password: str
+
+
+@app.get("/api/account/2fa")
+def get_2fa_status(current_user: User = Depends(auth.get_current_user)):
+    return {"enabled": current_user.totp_enabled}
+
+
+@app.post("/api/account/2fa/setup")
+def setup_2fa(current_user: User = Depends(auth.get_current_user)):
+    """Starts (or restarts) 2FA setup: generates a new secret and stores it,
+    but does NOT enable 2FA yet - that only happens once the user proves
+    they've actually configured their authenticator app correctly by
+    submitting a valid code to /api/account/2fa/confirm. Calling this again
+    before confirming simply replaces the pending secret.
+    """
+    secret = totp.generate_secret()
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        user.totp_secret = secret
+        user.totp_enabled = False
+        session.add(user)
+        session.commit()
+    return {"secret": secret, "otpauth_uri": totp.otpauth_uri(secret, current_user.username)}
+
+
+@app.post("/api/account/2fa/confirm")
+def confirm_2fa(req: TotpConfirmRequest, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        if not user.totp_secret:
+            raise HTTPException(
+                status_code=400, detail="Kein 2FA-Setup begonnen. Bitte zuerst 2FA-Einrichtung starten."
+            )
+        if not totp.verify_totp(user.totp_secret, req.code):
+            raise HTTPException(status_code=400, detail="Code falsch. Bitte erneut versuchen.")
+        user.totp_enabled = True
+        session.add(user)
+        session.commit()
+    return {"ok": True, "enabled": True}
+
+
+@app.post("/api/account/2fa/disable")
+def disable_2fa(req: TotpDisableRequest, current_user: User = Depends(auth.get_current_user)):
+    """Requires re-entering the account password (not just an active
+    session) before turning 2FA off, since this is a security-reducing
+    action - a session alone (e.g. left open on a shared/public device)
+    shouldn't be enough to disable the account's second factor.
+    """
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        if not auth.verify_password(req.password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Passwort falsch.")
+        user.totp_enabled = False
+        user.totp_secret = None
+        session.add(user)
+        session.commit()
+    return {"ok": True, "enabled": False}
 
 
 # ---------- Suggestions between accounts ----------
