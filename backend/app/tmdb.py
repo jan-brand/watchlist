@@ -89,25 +89,7 @@ async def search_multi(query: str) -> list[dict[str, Any]]:
     return results
 
 
-async def get_watch_providers(media_type: str, tmdb_id: int, region: Optional[str] = None) -> dict[str, Any]:
-    """Fetch streaming availability for one title in one region.
-
-    Returns a dict like:
-        {
-          "region": "DE",
-          "link": "https://www.themoviedb.org/movie/...",
-          "flatrate": [{"name": "Netflix", "logo_url": "..."}, ...],
-          "rent": [...],
-          "buy": [...],
-        }
-    or {"region": region, "available": False} if nothing was found.
-    """
-    region = (region or DEFAULT_REGION).upper()
-    path = f"/movie/{tmdb_id}/watch/providers" if media_type == "movie" else f"/tv/{tmdb_id}/watch/providers"
-
-    async with _client() as client:
-        data = await _get(client, path)
-
+def _extract_region(data: dict[str, Any], region: str) -> dict[str, Any]:
     region_data = data.get("results", {}).get(region)
     if not region_data:
         return {"region": region, "available": False}
@@ -128,6 +110,45 @@ async def get_watch_providers(media_type: str, tmdb_id: int, region: Optional[st
         "free": _providers("free"),
         "ads": _providers("ads"),
     }
+
+
+async def get_watch_providers(media_type: str, tmdb_id: int, region: Optional[str] = None) -> dict[str, Any]:
+    """Fetch streaming availability for one title in one region.
+
+    Returns a dict like:
+        {
+          "region": "DE",
+          "link": "https://www.themoviedb.org/movie/...",
+          "flatrate": [{"name": "Netflix", "logo_url": "..."}, ...],
+          "rent": [...],
+          "buy": [...],
+        }
+    or {"region": region, "available": False} if nothing was found.
+    """
+    region = (region or DEFAULT_REGION).upper()
+    path = f"/movie/{tmdb_id}/watch/providers" if media_type == "movie" else f"/tv/{tmdb_id}/watch/providers"
+
+    async with _client() as client:
+        data = await _get(client, path)
+
+    return _extract_region(data, region)
+
+
+async def get_watch_providers_multi(
+    media_type: str, tmdb_id: int, regions: list[str]
+) -> dict[str, dict[str, Any]]:
+    """Fetch streaming availability for one title across several regions at
+    once. TMDb's /watch/providers endpoint always returns every region's
+    data in a single response, so this costs exactly one TMDb request no
+    matter how many regions are requested - used by the "In gaengigen
+    Laendern pruefen" button instead of one request per country.
+    """
+    path = f"/movie/{tmdb_id}/watch/providers" if media_type == "movie" else f"/tv/{tmdb_id}/watch/providers"
+
+    async with _client() as client:
+        data = await _get(client, path)
+
+    return {region: _extract_region(data, region) for region in regions}
 
 
 async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:

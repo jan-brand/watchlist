@@ -19,8 +19,8 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
   von JustWatch) fuer Suche und Streaming-Verfuegbarkeit.
 - **Web-UI**: eine einzelne HTML-Seite, vom Backend selbst ausgeliefert
   (`https://watchlist.services.jan-brand.space/`). Zeigt nach Login die
-  eigene Watchlist, erlaubt Suche/Hinzufuegen/Entfernen und manuelle
-  Regionspruefung.
+  eigene Watchlist, erlaubt Suche/Hinzufuegen/Entfernen, Pruefung in
+  gaengigen VPN-Laendern per Knopfdruck sowie manuelle Einzel-Regionspruefung.
 - **Reverse-Proxy**: der bestehende Apache auf dem Server bekommt einen
   zusaetzlichen vHost (`deploy/apache-watchlist.conf`), der per
   `certbot --apache` ein Let's-Encrypt-Zertifikat fuer die Domain holt und
@@ -45,10 +45,16 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
   umgekehrt).
 
 Die Standard-Region fuer die automatische Pruefung ist **DE**. Jeder
-Watchlist-Eintrag hat zusaetzlich ein Feld "Region pruefen", mit dem du
-**manuell** eine andere Region abfragen kannst (z.B. wenn du dein VPN auf die
-USA umgestellt hast und wissen willst, ob der Titel dort verfuegbar ist). Das
-passiert nur auf Knopfdruck, nie automatisch.
+Watchlist-Eintrag hat zusaetzlich einen Button "In gaengigen Laendern
+pruefen", der auf Knopfdruck (nie automatisch) in einem Rutsch nachsieht, ob
+ein Streaming-Dienst den Titel in einer festen Liste gaengiger
+VPN-Laender anbietet - Deutschland, Oesterreich, Schweiz, USA,
+Grossbritannien, Frankreich, Spanien, Italien, Niederlande, Kanada, Schweden,
+Polen (siehe `backend/app/regions.py`). Das kostet dank TMDb's API genau
+**eine** Anfrage pro Titel, egal fuer wie viele Laender geprueft wird - TMDb
+liefert ohnehin alle Laender in einer Antwort zurueck. Fuer Laender, die nicht
+auf dieser Liste stehen, gibt es zusaetzlich ein Feld fuer die manuelle
+Einzelabfrage eines beliebigen Laender-Codes.
 
 ### Weitere Features (Web-UI)
 
@@ -227,7 +233,8 @@ Session-Cookie - beide kommen aus `/api/login`.
 | POST | `/api/watchlist` | `{tmdb_id, media_type}` zur eigenen Watchlist hinzufuegen |
 | DELETE | `/api/watchlist/{id}` | Eigenen Eintrag entfernen |
 | POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen (nur eigene Eintraege) |
-| GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer anderen Region (nur eigene Eintraege) |
+| GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer einzelnen anderen Region (nur eigene Eintraege) |
+| GET | `/api/watchlist/{id}/providers/common` | Pruefung in allen gaengigen VPN-Laendern auf einmal, kostet 1 TMDb-Anfrage (nur eigene Eintraege) |
 | PATCH | `/api/watchlist/{id}` | `{status?, rating?, notes?}` teilweise aktualisieren (nur eigene Eintraege) |
 | GET | `/api/providers/known` | Liste bekannter DE-Streaming-Dienste (fuer die Abo-Auswahl) |
 | GET/PUT | `/api/account/providers` | eigene abonnierte Dienste lesen/setzen (`{subscribed: [...]}`) |

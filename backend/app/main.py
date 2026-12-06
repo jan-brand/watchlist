@@ -25,6 +25,7 @@ from .db import (
     init_db,
 )
 from .known_providers import KNOWN_PROVIDERS_DE
+from .regions import COMMON_REGIONS
 
 logger = logging.getLogger("watchlist")
 
@@ -435,6 +436,27 @@ async def providers_for_region(
         return await tmdb.get_watch_providers(item.media_type, item.tmdb_id, region=region.upper())
     except tmdb.TMDbError as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/watchlist/{item_id}/providers/common")
+async def providers_for_common_regions(item_id: int, current_user: User = Depends(auth.get_current_user)):
+    """Check availability across a fixed list of common VPN/streaming
+    countries (see regions.py) in one go - this is one TMDb request total
+    (TMDb returns every region's data in a single response), not one per
+    country, so it's cheap enough to run on every click.
+    """
+    with get_session() as session:
+        item = _get_own_item_or_404(session, item_id, current_user)
+
+    codes = [code for code, _ in COMMON_REGIONS]
+    labels = dict(COMMON_REGIONS)
+
+    try:
+        results = await tmdb.get_watch_providers_multi(item.media_type, item.tmdb_id, codes)
+    except tmdb.TMDbError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    return [{"label": labels[code], **results[code]} for code in codes]
 
 
 # ---------- Account settings: subscribed streaming services ----------

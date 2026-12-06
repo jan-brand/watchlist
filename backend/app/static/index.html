@@ -61,6 +61,9 @@
   .region-search input { width: 70px; }
   #empty { color: var(--muted); margin-top: 2rem; }
   .region-result { font-size: 0.8rem; margin-top: 0.3rem; }
+  .common-regions-result { font-size: 0.8rem; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
+  .common-regions-row { display: flex; gap: 0.4rem; align-items: baseline; }
+  .common-regions-row .country { min-width: 90px; color: var(--muted); flex-shrink: 0; }
 
   /* Status pills */
   .status-row { display: flex; gap: 0.3rem; }
@@ -151,7 +154,7 @@
 
   <!-- ===== Watchlist view ===== -->
   <div id="view-watchlist" class="view active">
-    <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen. Abonnierte Dienste sind hervorgehoben.</div>
+    <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Mit "In gaengigen Laendern pruefen" wird pro Eintrag in einem Rutsch nachgesehen, ob ein Streaming-Dienst den Titel in den gaengigen VPN-Laendern (DE, AT, CH, USA, UK, FR, ES, IT, NL, CA, SE, PL) anbietet - praktisch, um zu sehen, wohin man das VPN umstellen muesste. Fuer exotischere Laender gibt es zusaetzlich die manuelle Einzelabfrage. Abonnierte Dienste sind hervorgehoben.</div>
 
     <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
       <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
@@ -395,9 +398,13 @@ function renderCard(item) {
         <div>${providerBadges(item.providers)}</div>
         ${starRow(item.id, item.rating || 0)}
         <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
+        <div class="row">
+          <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
+        </div>
+        <div class="common-regions-result"></div>
         <div class="region-search">
-          <input type="text" placeholder="US" maxlength="2" class="region-input">
-          <button class="secondary" data-action="check-region">Region pruefen</button>
+          <input type="text" placeholder="z.B. BR" maxlength="2" class="region-input">
+          <button class="secondary" data-action="check-region">Andere Region</button>
         </div>
         <div class="region-result"></div>
         ${suggestOptions}
@@ -425,6 +432,9 @@ function attachCardHandlers() {
     }
     const regionBtn = card.querySelector('[data-action="check-region"]');
     if (regionBtn) regionBtn.addEventListener("click", () => checkRegion(id, card));
+
+    const commonRegionsBtn = card.querySelector('[data-action="check-common-regions"]');
+    if (commonRegionsBtn) commonRegionsBtn.addEventListener("click", () => checkCommonRegions(id, card, commonRegionsBtn));
 
     const refreshBtn = card.querySelector('[data-action="refresh"]');
     if (refreshBtn) refreshBtn.addEventListener("click", () => refreshItem(id));
@@ -468,6 +478,27 @@ async function checkRegion(id, card) {
     resultEl.innerHTML = `<b>${region}:</b> ` + providerBadges(data);
   } catch (e) {
     resultEl.textContent = "Fehler: " + e.message;
+  }
+}
+
+async function checkCommonRegions(id, card, btn) {
+  const resultEl = card.querySelector(".common-regions-result");
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Pruefe...";
+  resultEl.innerHTML = "";
+  try {
+    const results = await api(`/api/watchlist/${id}/providers/common`);
+    resultEl.innerHTML = results.map(r => `
+      <div class="common-regions-row">
+        <span class="country">${r.label}</span>
+        <span>${providerBadges(r)}</span>
+      </div>`).join("");
+  } catch (e) {
+    resultEl.innerHTML = `<span style="color:#f5a0a0">Fehler: ${e.message}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
   }
 }
 
