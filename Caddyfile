@@ -1,0 +1,20 @@
+# Reverse proxy with automatic HTTPS (Let's Encrypt) in front of the
+# watchlist backend. Replace the domain below with your own, and make sure
+# it already points (A/AAAA record) at this VM's IP before starting Caddy,
+# otherwise certificate issuance will fail.
+#
+# Usage: edit the domain, then `docker compose up -d` picks this file up
+# automatically (see docker-compose.yml's "caddy" service).
+
+watchlist.services.jan-brand.space {
+	reverse_proxy watchlist:8000
+}
+
+# No domain / DNS not pointing here yet? Comment out the block above and
+# uncomment this one instead. It serves plain HTTP on port 80 with no
+# certificate, which is fine for a first test but means your API key
+# travels unencrypted - switch to the domain block above before any real use.
+#
+# :80 {
+# 	reverse_proxy watchlist:8000
+# }

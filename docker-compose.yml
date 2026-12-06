@@ -4,17 +4,38 @@ services:
     container_name: watchlist-backend
     restart: unless-stopped
     ports:
-      # Change the host port / bind address as needed. For a first test you
-      # can leave this as-is and reach it at http://<vm-ip>:8000 . For real
-      # public use, put a reverse proxy with HTTPS (e.g. Caddy) in front and
-      # only expose 127.0.0.1:8000 here instead (see README).
-      - "8000:8000"
+      # Bound to localhost only: the Caddy reverse proxy (below) is the only
+      # thing that should reach this port. For a quick first test without
+      # Caddy/a domain yet, you can temporarily change this to "8000:8000"
+      # to reach it directly at http://<vm-ip>:8000 - just remember to
+      # switch it back to 127.0.0.1 once you've got HTTPS working.
+      - "127.0.0.1:8000:8000"
     environment:
       - TMDB_API_KEY=${TMDB_API_KEY}
       - TMDB_REGION=${TMDB_REGION:-DE}
       - API_KEY=${API_KEY}
+      # Hours between automatic DE-availability refreshes for every
+      # watchlist item. Set to 0 to disable and rely only on the manual
+      # "Neu pruefen" button.
+      - REFRESH_INTERVAL_HOURS=${REFRESH_INTERVAL_HOURS:-24}
     volumes:
       - watchlist_data:/app/data
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: watchlist-caddy
+    restart: unless-stopped
+    depends_on:
+      - watchlist
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   watchlist_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  backend:
+    name: Backend (import + syntax check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Byte-compile sources
+        working-directory: backend
+        run: python -m py_compile app/*.py
+
+      - name: Import FastAPI app
+        working-directory: backend
+        env:
+          API_KEY: ci-dummy-key
+          TMDB_API_KEY: ci-dummy-key
+          REFRESH_INTERVAL_HOURS: "0"
+        run: python -c "import app.main; print('app imports cleanly')"
+
+  extension:
+    name: Firefox extension (manifest + JS syntax check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate manifest.json
+        run: python3 -c "import json; json.load(open('extension/manifest.json')); print('manifest.json is valid JSON')"
+
+      - name: Check JS syntax
+        run: |
+          for f in extension/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done

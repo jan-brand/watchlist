@@ -1,4 +1,7 @@
+import asyncio
 import json
+import logging
+import os
 from datetime import datetime
 from typing import Optional
 
@@ -13,6 +16,8 @@ from . import tmdb
 from .auth import require_api_key
 from .db import WatchlistItem, get_session, init_db
 
+logger = logging.getLogger("watchlist")
+
 app = FastAPI(title="Watchlist Home Service")
 
 # The Firefox extension calls this API from a moz-extension:// origin, and
@@ -26,10 +31,73 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# How often the background job re-checks default-region (DE) availability
+# for every watchlist item, in hours. Set REFRESH_INTERVAL_HOURS=0 to disable
+# the background job entirely and rely only on manual "Neu pruefen" clicks.
+REFRESH_INTERVAL_HOURS = float(os.environ.get("REFRESH_INTERVAL_HOURS", "24"))
+
+_background_task: Optional[asyncio.Task] = None
+
+
+async def _refresh_one(item_id: int) -> None:
+    """Re-check default-region availability for a single item and save it.
+    Swallows TMDb errors so one bad lookup doesn't stop the whole batch.
+    """
+    with get_session() as session:
+        item = session.get(WatchlistItem, item_id)
+        if not item:
+            return
+        try:
+            providers = await tmdb.get_watch_providers(item.media_type, item.tmdb_id)
+        except tmdb.TMDbError as e:
+            logger.warning("Auto-refresh fuer '%s' (id=%s) fehlgeschlagen: %s", item.title, item.id, e)
+            return
+
+        item.providers_json = json.dumps(providers)
+        item.providers_checked_at = datetime.utcnow()
+        session.add(item)
+        session.commit()
+
+
+async def _refresh_all_once() -> None:
+    with get_session() as session:
+        ids = [i.id for i in session.exec(select(WatchlistItem)).all()]
+
+    logger.info("Auto-refresh: pruefe %d Eintraege (Region %s)...", len(ids), tmdb.DEFAULT_REGION)
+    for item_id in ids:
+        await _refresh_one(item_id)
+        # Small delay between calls to stay well clear of TMDb's rate limits
+        # when the watchlist has many entries.
+        await asyncio.sleep(0.3)
+    logger.info("Auto-refresh: fertig.")
+
+
+async def _background_refresh_loop() -> None:
+    # Run once shortly after startup, then on a fixed interval.
+    await asyncio.sleep(30)
+    while True:
+        try:
+            await _refresh_all_once()
+        except Exception:
+            logger.exception("Auto-refresh-Durchlauf fehlgeschlagen, versuche es beim naechsten Intervall erneut.")
+        await asyncio.sleep(REFRESH_INTERVAL_HOURS * 3600)
+
 
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    global _background_task
+    if REFRESH_INTERVAL_HOURS > 0:
+        _background_task = asyncio.create_task(_background_refresh_loop())
+        logger.info("Automatische Verfuegbarkeitspruefung aktiv (alle %sh).", REFRESH_INTERVAL_HOURS)
+    else:
+        logger.info("Automatische Verfuegbarkeitspruefung deaktiviert (REFRESH_INTERVAL_HOURS=0).")
+
+
+@app.on_event("shutdown")
+def on_shutdown() -> None:
+    if _background_task:
+        _background_task.cancel()
 
 
 # ---------- Schemas ----------

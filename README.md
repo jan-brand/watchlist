@@ -14,8 +14,10 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
   Nutzt die kostenlose [TMDb-API](https://www.themoviedb.org/) (Daten stammen
   von JustWatch) fuer Suche und Streaming-Verfuegbarkeit.
 - **Web-UI**: eine einzelne HTML-Seite, vom Backend selbst ausgeliefert
-  (`http://deine-vm:8000/`). Zeigt die Watchlist, erlaubt Suche/Hinzufuegen/
-  Entfernen und manuelle Regionspruefung.
+  (`https://watchlist.services.jan-brand.space/`). Zeigt die Watchlist,
+  erlaubt Suche/Hinzufuegen/Entfernen und manuelle Regionspruefung.
+- **Caddy**: Reverse-Proxy vor dem Backend, holt automatisch ein kostenloses
+  Let's-Encrypt-Zertifikat fuer die Domain.
 - **Firefox-Erweiterung**: Popup mit Suche + "Watchlist"-Button, Kontextmenue
   ("Text markieren -> zur Watchlist suchen") auf Desktop, Einstellungsseite
   fuer Backend-URL + API-Key. Laeuft auf Firefox Desktop und Firefox fuer
@@ -34,41 +36,58 @@ passiert nur auf Knopfdruck, nie automatisch.
    (Verwendungszweck z.B. "privates Watchlist-Tool" angeben)
 3. Den Key brauchst du gleich fuer `TMDB_API_KEY`
 
-## Schritt 2: Backend auf der Strato-VM deployen
+## Schritt 2: Backend + Caddy auf dem Ubuntu-Server deployen
 
-Voraussetzung: Docker + Docker Compose auf der VM installiert.
+Zieldomain fuer dieses Setup: **watchlist.services.jan-brand.space** (bereits
+im mitgelieferten `Caddyfile` eingetragen). Lege dafuer **vorher** einen
+A-Record (und falls dein Server IPv6 hat, zusaetzlich einen AAAA-Record) auf
+die oeffentliche IP des Servers an - Caddy braucht das, um das Zertifikat zu
+holen.
+
+Die vollstaendige, kopierbare Befehlskette fuer Ubuntu steht in
+[`DEPLOY.md`](./DEPLOY.md). Kurzfassung:
 
 ```bash
-# Projekt auf die VM kopieren, z.B. per scp oder git
-scp -r watchlist-project/ user@deine-vm:/opt/
+# 1) Docker installieren (falls noch nicht vorhanden)
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+newgrp docker
 
-ssh user@deine-vm
-cd /opt/watchlist-project
+# 2) Repo klonen
+git clone https://github.com/jan-brand/watchlist.git
+cd watchlist
 
+# 3) Konfiguration anlegen
 cp .env.example .env
-nano .env   # TMDB_API_KEY eintragen, API_KEY auf einen langen Zufallswert setzen
-            # (z.B. generieren mit: openssl rand -hex 24)
+nano .env   # TMDB_API_KEY + API_KEY eintragen (siehe Schritt 1 oben)
 
+# 4) Firewall: nur 80/443/22 nach aussen
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw --force enable
+
+# 5) Starten
 docker compose up -d --build
+docker compose logs -f
 ```
 
-Danach ist die Watchlist erreichbar unter `http://<vm-ip>:8000/`.
+Danach ist die Watchlist unter **https://watchlist.services.jan-brand.space/**
+erreichbar - Caddy holt beim ersten Start automatisch das Let's-Encrypt-Zertifikat.
 
 ### Wichtig: oeffentlicher Zugriff absichern
 
-Die VM ist oeffentlich erreichbar. Der Service selbst verlangt bei **jedem**
-API-Aufruf den Header `X-API-Key` (der Wert aus deiner `.env`) - ohne den
-Key bekommt man nur HTTP 401. Trotzdem empfohlen fuer echten Dauerbetrieb:
+Der Server ist oeffentlich erreichbar. Der Service selbst verlangt bei
+**jedem** API-Aufruf den Header `X-API-Key` (der Wert aus deiner `.env`) -
+ohne den Key bekommt man nur HTTP 401. Dazu kommt bereits eingerichtet:
 
-1. **HTTPS**: Port 8000 nicht direkt offen lassen, sondern einen
-   Reverse-Proxy mit TLS davorschalten, z.B. [Caddy](https://caddyserver.com/)
-   (ein `Caddyfile` mit `watchlist.deine-domain.de { reverse_proxy localhost:8000 }`
-   reicht und holt automatisch ein Let's-Encrypt-Zertifikat). Ohne HTTPS geht
-   dein API-Key unverschluesselt uebers Netz.
-2. In `docker-compose.yml` dann den Port auf `127.0.0.1:8000:8000` binden,
-   damit nur der lokale Reverse-Proxy zugreifen kann, nicht direkt das Internet.
-3. Firewall der Strato-VM: nur Port 80/443 (fuer den Reverse-Proxy) und 22 (SSH)
-   oeffnen, 8000 nicht direkt ins Internet.
+1. **HTTPS**: `Caddyfile` + der `caddy`-Dienst in `docker-compose.yml`
+   terminieren TLS automatisch fuer `watchlist.services.jan-brand.space`.
+2. **Kein direkter Zugriff aufs Backend**: Port 8000 ist in
+   `docker-compose.yml` auf `127.0.0.1:8000` gebunden, also nur vom Server
+   selbst (bzw. von Caddy) erreichbar, nicht direkt aus dem Internet.
+3. **Firewall**: nur 80/443 (Caddy/HTTPS) und 22 (SSH) offen halten (siehe
+   `ufw`-Befehle oben) - Port 8000 nicht zusaetzlich oeffnen.
 
 ## Schritt 3: Firefox-Erweiterung installieren
 
@@ -105,8 +124,7 @@ Edition / Nightly deaktivieren.
 
 1. Rechtsklick auf das Erweiterungs-Icon -> "Einstellungen verwalten" (oder
    beim ersten Oeffnen des Popups auf "Jetzt einrichten" klicken)
-2. **Backend-URL** eintragen: `https://watchlist.deine-domain.de` (oder
-   `http://<vm-ip>:8000` falls ohne Reverse-Proxy)
+2. **Backend-URL** eintragen: `https://watchlist.services.jan-brand.space`
 3. **API-Key** eintragen: der gleiche Wert wie `API_KEY` in deiner `.env`
 4. Speichern
 
@@ -125,7 +143,16 @@ Alle Endpunkte (ausser `/api/health`) benoetigen den Header `X-API-Key: <dein-ke
 | POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen |
 | GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer anderen Region |
 
-Interaktive API-Doku (Swagger): `http://<vm-ip>:8000/docs`
+Interaktive API-Doku (Swagger): `https://watchlist.services.jan-brand.space/docs`
+
+## Automatische Verfuegbarkeitspruefung
+
+Das Backend prueft im Hintergrund automatisch alle `REFRESH_INTERVAL_HOURS`
+Stunden (Standard: 24) die DE-Verfuegbarkeit jedes Watchlist-Eintrags neu und
+cached das Ergebnis - der manuelle "Neu pruefen"-Button bleibt zusaetzlich
+verfuegbar, falls du sofort einen aktuellen Stand sehen willst. Zum
+Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
+`docker compose up -d` erneut ausfuehren.
 
 ## Bekannte Grenzen des Prototyps
 
@@ -133,12 +160,8 @@ Interaktive API-Doku (Swagger): `http://<vm-ip>:8000/docs`
   komplette Watchlist als Ganzes.
 - **TMDb-Daten sind nicht immer 100% exakt** (JustWatch-Datenbasis, kann bei
   neuen Titeln verzoegert oder luecenhaft sein).
-- **Keine automatischen Benachrichtigungen**, wenn ein Titel neu bei einem
-  Anbieter verfuegbar wird - die DE-Pruefung passiert aktuell nur beim
-  Hinzufuegen und auf manuellen "Neu pruefen"-Klick. Liesse sich leicht als
-  taeglicher Cron-Job ergaenzen, der `/refresh` fuer alle Eintraege aufruft.
 - **SQLite** reicht fuer eine private Watchlist locker aus, ist aber nicht
   fuer viele gleichzeitige Nutzer gedacht.
 - Kein automatisches Backup der `watchlist_data`-Docker-Volume - bei Bedarf
-  regelmaessig `docker run --rm -v watchlist-project_watchlist_data:/data ...`
-  sichern.
+  regelmaessig sichern:
+  `docker run --rm -v watchlist_watchlist_data:/data -v $(pwd):/backup alpine tar czf /backup/watchlist-backup.tar.gz -C /data .`
