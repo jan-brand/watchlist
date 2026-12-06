@@ -1,13 +1,15 @@
 import asyncio
+import csv
+import io
 import json
 import logging
 import os
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import select
@@ -83,19 +85,54 @@ def _maybe_notify_new_availability(session, item: WatchlistItem, old_providers_j
     )
 
 
+def _maybe_notify_release(session, item: WatchlistItem) -> None:
+    """If this item has a cached release_date in the past (or today) and we
+    haven't already notified about it, send one "ist jetzt erschienen"
+    notification and mark it as sent. Uses only the already-cached
+    release_date - no extra TMDb call, so this is safe to run on every
+    background refresh pass regardless of how many items there are.
+    """
+    if not item.user_id or not item.release_date or item.release_notified:
+        return
+
+    try:
+        release = date.fromisoformat(item.release_date)
+    except ValueError:
+        return
+    if release > date.today():
+        return
+
+    owner = session.get(User, item.user_id)
+    if owner:
+        year_suffix = f" ({item.year})" if item.year else ""
+        notifications.notify_user(
+            owner,
+            title=f"{item.title} ist jetzt erschienen!",
+            message=f"{item.title}{year_suffix} ist seit {item.release_date} erschienen/veroeffentlicht.",
+        )
+
+    item.release_notified = True
+    session.add(item)
+
+
 async def _refresh_one(item_id: int) -> None:
     """Re-check default-region availability for a single item, save it, and
-    notify the owner if a subscribed service newly carries it. Swallows
-    TMDb errors so one bad lookup doesn't stop the whole batch.
+    notify the owner if a subscribed service newly carries it (or if the
+    title has just been released). Swallows TMDb errors so one bad lookup
+    doesn't stop the whole batch.
     """
     with get_session() as session:
         item = session.get(WatchlistItem, item_id)
         if not item:
             return
+
+        _maybe_notify_release(session, item)
+
         try:
             providers = await tmdb.get_watch_providers(item.media_type, item.tmdb_id)
         except tmdb.TMDbError as e:
             logger.warning("Auto-refresh fuer '%s' (id=%s) fehlgeschlagen: %s", item.title, item.id, e)
+            session.commit()  # still persist the release-reminder flag set above, if any
             return
 
         _maybe_notify_new_availability(session, item, item.providers_json, providers)
@@ -162,6 +199,8 @@ class UpdateItemRequest(BaseModel):
     status: Optional[str] = None
     rating: Optional[int] = None
     notes: Optional[str] = None
+    watched_season: Optional[int] = None
+    watched_episode: Optional[int] = None
 
 
 class LoginRequest(BaseModel):
@@ -196,6 +235,10 @@ class WatchlistItemOut(BaseModel):
     status: str
     rating: Optional[int]
     notes: Optional[str]
+    genres: list[str]
+    release_date: Optional[str]
+    watched_season: Optional[int]
+    watched_episode: Optional[int]
     added_at: str
 
 
@@ -225,8 +268,25 @@ def _to_out(item: WatchlistItem) -> WatchlistItemOut:
         status=item.status or "geplant",
         rating=item.rating,
         notes=item.notes,
+        genres=json.loads(item.genres_json) if item.genres_json else [],
+        release_date=item.release_date,
+        watched_season=item.watched_season,
+        watched_episode=item.watched_episode,
         added_at=item.added_at.isoformat(),
     )
+
+
+def _make_watchlist_item(user_id: int, details: dict) -> WatchlistItem:
+    """Build a new WatchlistItem from a tmdb.get_details()-shaped dict. Pops
+    the "genres" key (a plain list) since the model stores it pre-encoded
+    as genres_json - every other key in `details` maps 1:1 to a model
+    field.
+    """
+    details = dict(details)
+    genres = details.pop("genres", None)
+    item = WatchlistItem(user_id=user_id, **details)
+    item.genres_json = json.dumps(genres) if genres else None
+    return item
 
 
 def _get_own_item_or_404(session, item_id: int, user: User) -> WatchlistItem:
@@ -341,7 +401,7 @@ async def add_to_watchlist(
         except tmdb.TMDbError as e:
             raise HTTPException(status_code=500, detail=str(e))
 
-        item = WatchlistItem(user_id=current_user.id, **details)
+        item = _make_watchlist_item(current_user.id, details)
 
         # Fetch and cache default-region (DE) providers right away so the
         # watchlist view doesn't need a round-trip per item on every load.
@@ -362,9 +422,9 @@ async def add_to_watchlist(
 def update_watchlist_item(
     item_id: int, req: UpdateItemRequest, current_user: User = Depends(auth.get_current_user)
 ) -> WatchlistItemOut:
-    """Partial update for status/rating/notes. Only fields actually present
-    in the request body are touched (so e.g. setting a rating doesn't
-    require re-sending the current status).
+    """Partial update for status/rating/notes/episode-progress. Only fields
+    actually present in the request body are touched (so e.g. setting a
+    rating doesn't require re-sending the current status).
     """
     updates = req.model_dump(exclude_unset=True)
 
@@ -375,6 +435,9 @@ def update_watchlist_item(
         )
     if "rating" in updates and updates["rating"] is not None and not (1 <= updates["rating"] <= 5):
         raise HTTPException(status_code=400, detail="rating muss zwischen 1 und 5 liegen (oder null).")
+    for field in ("watched_season", "watched_episode"):
+        if field in updates and updates[field] is not None and updates[field] < 0:
+            raise HTTPException(status_code=400, detail=f"{field} darf nicht negativ sein.")
 
     with get_session() as session:
         item = _get_own_item_or_404(session, item_id, current_user)
@@ -399,7 +462,11 @@ def delete_from_watchlist(item_id: int, current_user: User = Depends(auth.get_cu
 async def refresh_providers(
     item_id: int, current_user: User = Depends(auth.get_current_user)
 ) -> WatchlistItemOut:
-    """Re-check default-region (DE) availability for one item."""
+    """Re-check default-region (DE) availability for one item, and (unlike
+    the automatic background refresh, which only re-checks availability to
+    keep its TMDb request count down) also re-sync genres/release date in
+    case TMDb's metadata changed since the item was added.
+    """
     with get_session() as session:
         item = _get_own_item_or_404(session, item_id, current_user)
 
@@ -412,6 +479,14 @@ async def refresh_providers(
 
         item.providers_json = json.dumps(providers)
         item.providers_checked_at = datetime.utcnow()
+
+        try:
+            details = await tmdb.get_details(item.media_type, item.tmdb_id)
+            item.genres_json = json.dumps(details["genres"]) if details.get("genres") else None
+            item.release_date = details.get("release_date")
+        except tmdb.TMDbError:
+            pass  # keep whatever genres/release_date we already had cached
+
         session.add(item)
         session.commit()
         session.refresh(item)
@@ -457,6 +532,82 @@ async def providers_for_common_regions(item_id: int, current_user: User = Depend
         raise HTTPException(status_code=500, detail=str(e))
 
     return [{"label": labels[code], **results[code]} for code in codes]
+
+
+@app.get("/api/watchlist/{item_id}/trailer")
+async def item_trailer(item_id: int, current_user: User = Depends(auth.get_current_user)):
+    """YouTube video key of the best available trailer, or null if TMDb has
+    none on file. Not cached - trailers are looked up rarely enough (one
+    click) that a fresh TMDb call each time is simpler than adding more
+    columns/invalidation logic for data that barely ever changes anyway.
+    """
+    with get_session() as session:
+        item = _get_own_item_or_404(session, item_id, current_user)
+
+    try:
+        key = await tmdb.get_trailer_key(item.media_type, item.tmdb_id)
+    except tmdb.TMDbError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    return {"youtube_key": key}
+
+
+@app.get("/api/watchlist/{item_id}/similar")
+async def item_similar(item_id: int, current_user: User = Depends(auth.get_current_user)):
+    """Titles TMDb recommends alongside this one - same shape as /api/search
+    results, so the web UI can reuse its result-card + "+ Watchlist" logic."""
+    with get_session() as session:
+        item = _get_own_item_or_404(session, item_id, current_user)
+
+    try:
+        return await tmdb.get_recommendations(item.media_type, item.tmdb_id)
+    except tmdb.TMDbError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/watchlist/export")
+def export_watchlist(format: str = "json", current_user: User = Depends(auth.get_current_user)):
+    """Download the logged-in account's own watchlist as JSON or CSV - a
+    simple personal backup/portability option, independent of the server's
+    own (undocumented-here, admin-run) SQLite file backup.
+    """
+    if format not in ("json", "csv"):
+        raise HTTPException(status_code=400, detail="format muss 'json' oder 'csv' sein.")
+
+    with get_session() as session:
+        items = session.exec(
+            select(WatchlistItem)
+            .where(WatchlistItem.user_id == current_user.id)
+            .order_by(WatchlistItem.added_at.desc())
+        ).all()
+        rows = [_to_out(i).model_dump() for i in items]
+
+    if format == "json":
+        return JSONResponse(
+            content=rows,
+            headers={"Content-Disposition": "attachment; filename=watchlist.json"},
+        )
+
+    # CSV: flatten the nested/list fields (providers, genres) into plain
+    # strings so the file opens cleanly in any spreadsheet app.
+    fieldnames = [
+        "id", "tmdb_id", "media_type", "title", "original_title", "year",
+        "status", "rating", "notes", "genres", "release_date",
+        "watched_season", "watched_episode", "added_at",
+    ]
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        row = dict(row)
+        row["genres"] = ", ".join(row.get("genres") or [])
+        writer.writerow(row)
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=watchlist.csv"},
+    )
 
 
 # ---------- Account settings: subscribed streaming services ----------
@@ -619,7 +770,7 @@ async def accept_suggestion(
                 "poster_url": suggestion.poster_url,
             }
 
-        item = WatchlistItem(user_id=current_user.id, **details)
+        item = _make_watchlist_item(current_user.id, details)
         try:
             providers = await tmdb.get_watch_providers(suggestion.media_type, suggestion.tmdb_id)
             item.providers_json = json.dumps(providers)

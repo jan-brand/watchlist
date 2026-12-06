@@ -79,9 +79,40 @@
   .star.filled { color: #f5c518; }
 
   /* Filter tabs above watchlist grid */
-  .filter-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; }
+  .filter-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
   .filter-tabs button { background: #2a2e37; color: var(--text); }
   .filter-tabs button.active { background: var(--accent); color: #0f1115; }
+  .genre-chip { font-size: 0.75rem; padding: 0.3rem 0.6rem; }
+  .toolbar-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.8rem; }
+  .toolbar-row select { font-size: 0.85rem; padding: 0.4rem 0.6rem; }
+
+  /* Genre badges shown on a card */
+  .badge.genre { background: #2e2a40; color: #c7b8f5; }
+
+  /* Release-date hint ("erscheint am...") */
+  .release-hint { font-size: 0.78rem; color: var(--muted); }
+  .release-hint.upcoming { color: #f5c518; }
+
+  /* Episode progress (TV only) */
+  .episode-row { display: flex; gap: 0.4rem; align-items: center; font-size: 0.78rem; color: var(--muted); }
+  .episode-row input { width: 55px; padding: 0.3rem 0.4rem; font-size: 0.8rem; }
+
+  /* "Was soll ich heute schauen?" random-pick panel */
+  #random-pick-panel {
+    display: none; background: var(--card); border-radius: 12px; padding: 1rem;
+    margin-bottom: 1.5rem; align-items: center; gap: 1rem;
+  }
+  #random-pick-panel.active { display: flex; }
+  #random-pick-panel img { width: 60px; height: 90px; object-fit: cover; border-radius: 6px; background: #2a2e37; }
+  #random-pick-panel .pick-meta { flex: 1; }
+
+  /* Similar-titles expandable panel on a card */
+  .similar-panel { display: none; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem; }
+  .similar-panel.active { display: flex; }
+  .similar-item { display: flex; gap: 0.5rem; align-items: center; background: #0f1115; border-radius: 8px; padding: 0.4rem; }
+  .similar-item img { width: 32px; height: 48px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
+  .similar-item .meta { flex: 1; min-width: 0; font-size: 0.78rem; }
+  .similar-item button { font-size: 0.7rem; padding: 0.25rem 0.4rem; }
 
   /* Top-level nav */
   #nav { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; border-bottom: 1px solid #2a2e37; padding-bottom: 0.8rem; }
@@ -162,12 +193,35 @@
     </div>
     <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
 
+    <div class="toolbar-row">
+      <button class="secondary" id="random-pick-btn">🎲 Was soll ich heute schauen?</button>
+      <select id="sort-select">
+        <option value="added_desc">Neueste zuerst</option>
+        <option value="title_asc">Titel A-Z</option>
+        <option value="rating_desc">Bewertung (hoch zuerst)</option>
+        <option value="year_desc">Jahr (neu zuerst)</option>
+      </select>
+      <span style="flex:1"></span>
+      <a class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=csv">Export (CSV)</a>
+      <a class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=json">Export (JSON)</a>
+    </div>
+
+    <div id="random-pick-panel">
+      <img id="random-pick-poster" src="" alt="" />
+      <div class="pick-meta">
+        <div class="card-title" id="random-pick-title"></div>
+        <div class="card-meta">Aus deiner "Geplant"-Liste</div>
+      </div>
+      <button class="secondary" id="random-pick-reroll">Nochmal</button>
+    </div>
+
     <div class="filter-tabs">
       <button data-filter="alle" class="active">Alle</button>
       <button data-filter="geplant">Geplant</button>
       <button data-filter="schaue">Am Schauen</button>
       <button data-filter="fertig">Fertig</button>
     </div>
+    <div class="filter-tabs" id="genre-chips"></div>
 
     <div id="empty" style="display:none">Noch keine Eintraege in dieser Ansicht.</div>
     <div id="watchlist" class="grid"></div>
@@ -219,6 +273,9 @@ const STATUS_LABELS = { geplant: "Geplant", schaue: "Schaue", fertig: "Fertig" }
 let subscribedProviders = [];
 let otherUsers = [];
 let currentFilter = "alle";
+let currentGenre = null;
+let currentSort = "added_desc";
+let allItems = []; // cache of the last /api/watchlist fetch, so filter/sort/genre changes don't need a refetch
 
 // Every request relies on the httponly session cookie set by /api/login -
 // fetch sends cookies automatically for same-origin requests, no header
@@ -361,19 +418,109 @@ async function loadWatchlist() {
   const empty = document.getElementById("empty");
   list.innerHTML = "Lade...";
   try {
-    const items = await api("/api/watchlist");
-    const filtered = currentFilter === "alle" ? items : items.filter(i => i.status === currentFilter);
-    empty.style.display = filtered.length === 0 ? "block" : "none";
-    list.innerHTML = filtered.map(renderCard).join("");
-    attachCardHandlers();
+    allItems = await api("/api/watchlist");
+    renderGenreChips();
+    renderWatchlist();
   } catch (e) {
     if (e.status === 401) { showLogin(); return; }
     list.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
   }
 }
 
+function renderGenreChips() {
+  const container = document.getElementById("genre-chips");
+  const genres = Array.from(new Set(allItems.flatMap(i => i.genres || []))).sort();
+  if (genres.length === 0) { container.innerHTML = ""; return; }
+
+  container.innerHTML = `<button data-genre="" class="genre-chip ${!currentGenre ? "active" : ""}">Alle Genres</button>` +
+    genres.map(g => `<button data-genre="${g}" class="genre-chip ${currentGenre === g ? "active" : ""}">${g}</button>`).join("");
+
+  container.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentGenre = btn.dataset.genre || null;
+      renderGenreChips();
+      renderWatchlist();
+    });
+  });
+}
+
+function sortItems(items) {
+  const sorted = [...items];
+  if (currentSort === "title_asc") {
+    sorted.sort((a, b) => a.title.localeCompare(b.title));
+  } else if (currentSort === "rating_desc") {
+    sorted.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  } else if (currentSort === "year_desc") {
+    sorted.sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
+  } else {
+    sorted.sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
+  }
+  return sorted;
+}
+
+function renderWatchlist() {
+  const list = document.getElementById("watchlist");
+  const empty = document.getElementById("empty");
+
+  let filtered = currentFilter === "alle" ? allItems : allItems.filter(i => i.status === currentFilter);
+  if (currentGenre) filtered = filtered.filter(i => (i.genres || []).includes(currentGenre));
+  filtered = sortItems(filtered);
+
+  empty.style.display = filtered.length === 0 ? "block" : "none";
+  list.innerHTML = filtered.map(renderCard).join("");
+  attachCardHandlers();
+}
+
+document.getElementById("sort-select").addEventListener("change", (e) => {
+  currentSort = e.target.value;
+  renderWatchlist();
+});
+
+function pickRandomPlanned() {
+  const candidates = allItems.filter(i => i.status === "geplant");
+  const panel = document.getElementById("random-pick-panel");
+  if (candidates.length === 0) {
+    panel.classList.remove("active");
+    alert("Keine Eintraege mit Status 'Geplant' vorhanden.");
+    return;
+  }
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  document.getElementById("random-pick-poster").src = pick.poster_url || "";
+  document.getElementById("random-pick-title").textContent = pick.title + (pick.year ? ` (${pick.year})` : "");
+  panel.classList.add("active");
+}
+
+document.getElementById("random-pick-btn").addEventListener("click", pickRandomPlanned);
+document.getElementById("random-pick-reroll").addEventListener("click", pickRandomPlanned);
+
 function userOptionsHtml() {
   return otherUsers.map(u => `<option value="${u.username}">${u.username}</option>`).join("");
+}
+
+function releaseHint(item) {
+  if (!item.release_date) return "";
+  const release = new Date(item.release_date);
+  if (isNaN(release.getTime())) return "";
+  const upcoming = release > new Date();
+  const formatted = release.toLocaleDateString("de-DE");
+  return upcoming
+    ? `<div class="release-hint upcoming">Erscheint am ${formatted}</div>`
+    : "";
+}
+
+function genreBadges(genres) {
+  if (!genres || genres.length === 0) return "";
+  return genres.map(g => `<span class="badge genre">${g}</span>`).join("");
+}
+
+function episodeRow(item) {
+  if (item.media_type !== "tv") return "";
+  return `
+    <div class="episode-row">
+      Staffel <input type="number" min="0" class="watched-season" value="${item.watched_season ?? ""}">
+      Folge <input type="number" min="0" class="watched-episode" value="${item.watched_episode ?? ""}">
+      zuletzt geschaut
+    </div>`;
 }
 
 function renderCard(item) {
@@ -394,10 +541,19 @@ function renderCard(item) {
       <div class="card-body">
         <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
         <div class="card-meta">${item.media_type === "movie" ? "Film" : "Serie"}</div>
+        ${releaseHint(item)}
+        <div>${genreBadges(item.genres)}</div>
         <div class="status-row">${statusButtons}</div>
+        ${episodeRow(item)}
         <div>${providerBadges(item.providers)}</div>
         ${starRow(item.id, item.rating || 0)}
         <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
+        <div class="row">
+          <button class="secondary" data-action="trailer">▶ Trailer</button>
+          <button class="secondary" data-action="toggle-similar">Aehnliche Titel</button>
+        </div>
+        <div class="trailer-result" style="font-size:0.78rem;"></div>
+        <div class="similar-panel"></div>
         <div class="row">
           <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
         </div>
@@ -449,7 +605,90 @@ function attachCardHandlers() {
         suggestItem(id, select.value, suggestBtn);
       });
     }
+
+    const trailerBtn = card.querySelector('[data-action="trailer"]');
+    if (trailerBtn) trailerBtn.addEventListener("click", () => showTrailer(id, card, trailerBtn));
+
+    const similarBtn = card.querySelector('[data-action="toggle-similar"]');
+    if (similarBtn) similarBtn.addEventListener("click", () => toggleSimilar(id, card, similarBtn));
+
+    const seasonInput = card.querySelector(".watched-season");
+    const episodeInput = card.querySelector(".watched-episode");
+    if (seasonInput) seasonInput.addEventListener("change", () => saveEpisodeProgress(id, seasonInput, episodeInput));
+    if (episodeInput) episodeInput.addEventListener("change", () => saveEpisodeProgress(id, seasonInput, episodeInput));
   });
+}
+
+async function saveEpisodeProgress(id, seasonInput, episodeInput) {
+  const watched_season = seasonInput.value === "" ? null : parseInt(seasonInput.value, 10);
+  const watched_episode = episodeInput.value === "" ? null : parseInt(episodeInput.value, 10);
+  try {
+    await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ watched_season, watched_episode }) });
+  } catch (e) { /* ignore - fields just keep their values */ }
+}
+
+async function showTrailer(id, card, btn) {
+  const resultEl = card.querySelector(".trailer-result");
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Suche...";
+  try {
+    const data = await api(`/api/watchlist/${id}/trailer`);
+    if (data.youtube_key) {
+      window.open(`https://www.youtube.com/watch?v=${data.youtube_key}`, "_blank", "noopener");
+      resultEl.textContent = "";
+    } else {
+      resultEl.textContent = "Kein Trailer gefunden.";
+    }
+  } catch (e) {
+    resultEl.textContent = "Fehler: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+
+async function toggleSimilar(id, card, btn) {
+  const panel = card.querySelector(".similar-panel");
+  const isOpen = panel.classList.contains("active");
+  if (isOpen) {
+    panel.classList.remove("active");
+    btn.textContent = "Aehnliche Titel";
+    return;
+  }
+
+  btn.textContent = "Lade...";
+  try {
+    const items = await api(`/api/watchlist/${id}/similar`);
+    panel.innerHTML = items.length === 0
+      ? '<div class="card-meta">Keine Empfehlungen gefunden.</div>'
+      : items.slice(0, 6).map(r => `
+          <div class="similar-item" data-tmdb="${r.tmdb_id}" data-type="${r.media_type}">
+            ${r.poster_url ? `<img src="${r.poster_url}">` : ""}
+            <div class="meta">${r.title}${r.year ? ` (${r.year})` : ""}</div>
+            <button data-action="add-similar">+ Watchlist</button>
+          </div>`).join("");
+    panel.querySelectorAll(".similar-item").forEach(el => {
+      const addBtn = el.querySelector('[data-action="add-similar"]');
+      addBtn.addEventListener("click", async () => {
+        addBtn.disabled = true;
+        addBtn.textContent = "...";
+        try {
+          await addItem(parseInt(el.dataset.tmdb, 10), el.dataset.type);
+          addBtn.textContent = "✓";
+        } catch (e) {
+          addBtn.disabled = false;
+          addBtn.textContent = "Fehler";
+        }
+      });
+    });
+    panel.classList.add("active");
+    btn.textContent = "Aehnliche Titel ausblenden";
+  } catch (e) {
+    panel.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
+    panel.classList.add("active");
+    btn.textContent = "Aehnliche Titel ausblenden";
+  }
 }
 
 async function setStatus(id, status) {

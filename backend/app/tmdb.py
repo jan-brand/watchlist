@@ -152,7 +152,9 @@ async def get_watch_providers_multi(
 
 
 async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:
-    """Fetch full title details (used when adding an item from its TMDb id)."""
+    """Fetch full title details (used when adding an item from its TMDb id,
+    and when re-syncing an existing item's metadata via manual refresh).
+    """
     path = f"/movie/{tmdb_id}" if media_type == "movie" else f"/tv/{tmdb_id}"
     async with _client() as client:
         item = await _get(client, path)
@@ -167,4 +169,62 @@ async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:
         "year": date[:4] if date else None,
         "overview": item.get("overview"),
         "poster_url": _poster_url(item.get("poster_path")),
+        "genres": [g["name"] for g in item.get("genres", []) if g.get("name")],
+        "release_date": date or None,
     }
+
+
+async def get_trailer_key(media_type: str, tmdb_id: int) -> Optional[str]:
+    """Return the YouTube video key of the best available trailer, or None
+    if TMDb has no trailer on file for this title. Prefers an official
+    "Trailer" over a "Teaser"; falls back to any YouTube video if neither
+    is tagged as a trailer.
+    """
+    path = f"/movie/{tmdb_id}/videos" if media_type == "movie" else f"/tv/{tmdb_id}/videos"
+    async with _client() as client:
+        data = await _get(client, path)
+
+    videos = [v for v in data.get("results", []) if v.get("site") == "YouTube"]
+    if not videos:
+        return None
+
+    def _rank(v: dict) -> int:
+        if v.get("type") == "Trailer" and v.get("official"):
+            return 0
+        if v.get("type") == "Trailer":
+            return 1
+        if v.get("type") == "Teaser":
+            return 2
+        return 3
+
+    videos.sort(key=_rank)
+    return videos[0].get("key")
+
+
+async def get_recommendations(media_type: str, tmdb_id: int) -> list[dict[str, Any]]:
+    """Titles TMDb considers similar to/recommended alongside this one.
+    Normalized to the same shape as search_multi() so the web UI can reuse
+    its result-card rendering and "+ Watchlist" flow unchanged.
+    """
+    path = (
+        f"/movie/{tmdb_id}/recommendations" if media_type == "movie" else f"/tv/{tmdb_id}/recommendations"
+    )
+    async with _client() as client:
+        data = await _get(client, path)
+
+    results = []
+    for item in data.get("results", []):
+        title = item.get("title") or item.get("name")
+        date = item.get("release_date") or item.get("first_air_date") or ""
+        results.append(
+            {
+                "tmdb_id": item["id"],
+                "media_type": media_type,
+                "title": title,
+                "original_title": item.get("original_title") or item.get("original_name"),
+                "year": date[:4] if date else None,
+                "overview": item.get("overview"),
+                "poster_url": _poster_url(item.get("poster_path")),
+            }
+        )
+    return results

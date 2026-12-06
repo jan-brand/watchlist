@@ -80,6 +80,26 @@ Diese Funktionen gibt es nur in der Web-UI, nicht in der Firefox-Erweiterung
   demselben Server "vorgeschlagen" werden; das Zielkonto sieht den Vorschlag
   im Tab "Vorschlaege" und kann ihn mit einem Klick in die eigene Watchlist
   uebernehmen oder ablehnen.
+- **Trailer**: Button "▶ Trailer" pro Eintrag oeffnet den (via TMDb
+  gefundenen) offiziellen YouTube-Trailer in einem neuen Tab.
+- **Aehnliche Titel**: Button pro Eintrag zeigt TMDb-Empfehlungen zum Titel,
+  jeweils mit direktem "+ Watchlist"-Button.
+- **Genres & Genre-Filter**: beim Hinzufuegen werden die TMDb-Genres
+  mitgespeichert; ueber der Watchlist gibt es anklickbare Genre-Chips zum
+  Filtern (zusaetzlich zu den Status-Filter-Tabs).
+- **Episodenfortschritt bei Serien**: Felder "Staffel"/"Folge zuletzt
+  geschaut" pro Serien-Eintrag.
+- **Sortierung**: Dropdown ueber der Watchlist (neueste zuerst, Titel A-Z,
+  Bewertung, Jahr).
+- **"Was soll ich heute schauen?"**: Zufallsbutton waehlt einen Titel aus der
+  "Geplant"-Liste aus.
+- **Export**: Buttons "Export (CSV)"/"Export (JSON)" laden die eigene
+  Watchlist als Datei herunter (persoenliches Backup/Portabilitaet).
+- **Release-Erinnerung**: wird beim automatischen Hintergrund-Check ein noch
+  nicht erschienener Titel als inzwischen erschienen erkannt (anhand des bei
+  Verfuegbarkeitspruefungen mitgefuehrten TMDb-Erscheinungsdatums, ohne
+  zusaetzlichen TMDb-Request), bekommt das Konto einmalig eine
+  Benachrichtigung ueber denselben Kanal wie bei neuer Streaming-Verfuegbarkeit.
 
 ## Schritt 1: TMDb-API-Key besorgen (kostenlos)
 
@@ -250,6 +270,9 @@ Session-Cookie - beide kommen aus `/api/login`.
 | GET | `/api/suggestions` | offene, an mich gerichtete Vorschlaege |
 | POST | `/api/suggestions/{id}/accept` | Vorschlag annehmen -> landet in eigener Watchlist |
 | POST | `/api/suggestions/{id}/dismiss` | Vorschlag ablehnen |
+| GET | `/api/watchlist/{id}/trailer` | YouTube-Video-Key des besten gefundenen Trailers (oder `null`) |
+| GET | `/api/watchlist/{id}/similar` | TMDb-Empfehlungen zu diesem Titel (gleiches Format wie `/api/search`) |
+| GET | `/api/watchlist/export?format=json\|csv` | eigene Watchlist als Datei herunterladen |
 
 Interaktive API-Doku (Swagger): `https://watchlist.services.jan-brand.space/docs`
 

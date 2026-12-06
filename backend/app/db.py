@@ -70,6 +70,23 @@ class WatchlistItem(SQLModel, table=True):
     rating: Optional[int] = None  # 1-5, or None if not rated yet
     notes: Optional[str] = None
 
+    # JSON-encoded list of genre names (e.g. ["Action", "Science Fiction"]),
+    # fetched from TMDb at add-time (and refreshed on manual "DE neu
+    # pruefen", but not by the automatic background job, to avoid doubling
+    # its TMDb request count). Used for the genre filter chips.
+    genres_json: Optional[str] = None
+
+    # Full ISO release/first-air date (e.g. "2026-03-15"), as opposed to
+    # `year` above which only stores the year. Used for the "not released
+    # yet" release-reminder notification.
+    release_date: Optional[str] = None
+    release_notified: bool = Field(default=False)
+
+    # Only meaningful for media_type == "tv"; which season/episode the
+    # account has last watched. None/None if not tracked.
+    watched_season: Optional[int] = None
+    watched_episode: Optional[int] = None
+
     added_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -132,6 +149,11 @@ def _run_migrations() -> None:
                 "status": f"TEXT DEFAULT '{STATUS_PLANNED}'",
                 "rating": "INTEGER",
                 "notes": "TEXT",
+                "genres_json": "TEXT",
+                "release_date": "TEXT",
+                "release_notified": "BOOLEAN DEFAULT 0",
+                "watched_season": "INTEGER",
+                "watched_episode": "INTEGER",
             },
         )
         _ensure_columns(
