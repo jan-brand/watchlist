@@ -1,17 +1,25 @@
-"""Auth for the watchlist service.
+"""Multi-account auth for the watchlist service.
 
-Two ways in, both gating the same endpoints:
+Each account is a row in the `User` table (see db.py), created via the
+`app.manage` CLI (no public self-registration). Login is username/password;
+a successful login creates a server-side session (in-memory, so a backend
+restart logs everyone out - the extension/web UI just show the login
+screen again, nothing is lost).
 
-1. **X-API-Key header** - used by the Firefox extension and any scripts.
-   One shared secret, set via the API_KEY env var.
-2. **Session cookie** - used by the web UI after a username/password login
-   (AUTH_USERNAME / AUTH_PASSWORD env vars). This is a single-user login
-   (one account, like the rest of this prototype), not real multi-user auth.
+A session can be presented back to the server two ways, both accepted by
+`get_current_user`:
 
-Sessions are kept in an in-memory dict, which is fine for a single-process
-personal home service: restarting the backend logs the web UI out (the
-extension is unaffected, since it never used sessions).
+1. **Session cookie** (`watchlist_session`, httponly) - used by the web UI.
+2. **`Authorization: Bearer <token>`** header - used by the Firefox
+   extension, which can't reliably rely on third-party/cross-site cookies
+   from a moz-extension:// context.
+
+Passwords are hashed with PBKDF2-HMAC-SHA256 (stdlib `hashlib`, no extra
+dependency) with a random salt per user.
 """
+import binascii
+import hashlib
+import hmac
 import os
 import secrets
 import time
@@ -19,9 +27,7 @@ from typing import Optional
 
 from fastapi import Cookie, Header, HTTPException
 
-API_KEY = os.environ.get("API_KEY", "")
-AUTH_USERNAME = os.environ.get("AUTH_USERNAME", "")
-AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD", "")
+from .db import User, get_session
 
 # Set AUTH_COOKIE_SECURE=false only for local testing over plain HTTP
 # (e.g. http://127.0.0.1:8000). Leave it at the default (true) in
@@ -31,12 +37,40 @@ COOKIE_SECURE = os.environ.get("AUTH_COOKIE_SECURE", "true").lower() != "false"
 SESSION_COOKIE_NAME = "watchlist_session"
 SESSION_TTL_SECONDS = 30 * 24 * 3600  # 30 days
 
-_sessions: dict[str, float] = {}  # token -> expiry (unix timestamp)
+_PBKDF2_ITERATIONS = 200_000
+
+# token -> {"user_id": int, "expiry": float}. In-memory by design: fine for
+# a small personal/family home service, and a restart simply logs everyone
+# out rather than silently keeping stale sessions valid forever.
+_sessions: dict[str, dict] = {}
 
 
-def create_session() -> str:
+# ---------- Password hashing ----------
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ITERATIONS)
+    return f"{binascii.hexlify(salt).decode()}${binascii.hexlify(derived).decode()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt_hex, derived_hex = stored_hash.split("$", 1)
+        salt = binascii.unhexlify(salt_hex)
+        expected = binascii.unhexlify(derived_hex)
+    except (ValueError, binascii.Error):
+        return False
+    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ITERATIONS)
+    return hmac.compare_digest(derived, expected)
+
+
+# ---------- Sessions ----------
+
+
+def create_session(user_id: int) -> str:
     token = secrets.token_urlsafe(32)
-    _sessions[token] = time.time() + SESSION_TTL_SECONDS
+    _sessions[token] = {"user_id": user_id, "expiry": time.time() + SESSION_TTL_SECONDS}
     return token
 
 
@@ -45,52 +79,42 @@ def destroy_session(token: Optional[str]) -> None:
         _sessions.pop(token, None)
 
 
-def _session_valid(token: Optional[str]) -> bool:
+def _resolve_user_id(token: Optional[str]) -> Optional[int]:
     if not token:
-        return False
-    expiry = _sessions.get(token)
-    if expiry is None:
-        return False
-    if expiry < time.time():
+        return None
+    session = _sessions.get(token)
+    if not session:
+        return None
+    if session["expiry"] < time.time():
         _sessions.pop(token, None)
-        return False
-    return True
+        return None
+    return session["user_id"]
 
 
-def check_login(username: str, password: str) -> bool:
-    if not AUTH_USERNAME or not AUTH_PASSWORD:
-        raise HTTPException(
-            status_code=500,
-            detail="Server ist falsch konfiguriert: AUTH_USERNAME/AUTH_PASSWORD env vars fehlen.",
-        )
-    # Compare both parts with constant-time comparison and don't short-circuit
-    # on the username check, so a wrong username doesn't respond faster than
-    # a wrong password (keeps the timing side-channel closed either way).
-    username_ok = secrets.compare_digest(username, AUTH_USERNAME)
-    password_ok = secrets.compare_digest(password, AUTH_PASSWORD)
-    return username_ok and password_ok
+# ---------- FastAPI dependency ----------
 
 
-def require_api_key(
-    x_api_key: str = Header(default=""),
+def get_current_user(
+    authorization: str = Header(default=""),
     watchlist_session: Optional[str] = Cookie(default=None),
-) -> None:
-    """Gate for every data endpoint: accepts either a valid X-API-Key header
-    or a valid session cookie from /api/login.
+) -> User:
+    """Resolve the logged-in account from either an Authorization: Bearer
+    token (extension) or the session cookie (web UI), in that order.
     """
-    if not API_KEY:
-        # Fail closed: if no key was configured on the server, refuse all
-        # requests rather than silently running an open public watchlist.
-        raise HTTPException(
-            status_code=500,
-            detail="Server ist falsch konfiguriert: API_KEY env var fehlt.",
-        )
+    token = None
+    if authorization.startswith("Bearer "):
+        token = authorization[len("Bearer ") :].strip()
+    if not token:
+        token = watchlist_session
 
-    if x_api_key and secrets.compare_digest(x_api_key, API_KEY):
-        return
-    if _session_valid(watchlist_session):
-        return
-    raise HTTPException(
-        status_code=401,
-        detail="Nicht angemeldet. Bitte einloggen oder gueltigen X-API-Key Header senden.",
-    )
+    user_id = _resolve_user_id(token)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet. Bitte einloggen.")
+
+    with get_session() as db:
+        user = db.get(User, user_id)
+    if not user:
+        # The session outlived the account (e.g. it was deleted via the CLI).
+        destroy_session(token)
+        raise HTTPException(status_code=401, detail="Konto existiert nicht mehr.")
+    return user

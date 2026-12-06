@@ -83,7 +83,10 @@
 <div id="app">
   <div id="topbar">
     <h1 style="margin:0">🎬 Meine Watchlist</h1>
-    <button class="secondary" id="logout-btn">Logout</button>
+    <div style="display:flex; align-items:center; gap:0.6rem;">
+      <span id="current-user" class="card-meta"></span>
+      <button class="secondary" id="logout-btn">Logout</button>
+    </div>
   </div>
   <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen.</div>
 
@@ -103,8 +106,9 @@ const API_BASE = ""; // same origin
 
 // Every request relies on the httponly session cookie set by /api/login -
 // fetch sends cookies automatically for same-origin requests, no header
-// needed here (unlike the Firefox extension, which uses an X-API-Key
-// header instead since it can't easily rely on cookies).
+// needed here (unlike the Firefox extension, which uses an
+// Authorization: Bearer token instead since it can't easily rely on
+// cross-site cookies from a moz-extension:// context).
 async function api(path, options = {}) {
   const res = await fetch(API_BASE + path, {
     ...options,
@@ -119,9 +123,10 @@ async function api(path, options = {}) {
   return res.json();
 }
 
-function showApp() {
+function showApp(username) {
   document.getElementById("login-screen").style.display = "none";
   document.getElementById("app").style.display = "block";
+  document.getElementById("current-user").textContent = username ? `angemeldet als ${username}` : "";
   loadWatchlist();
 }
 
@@ -133,8 +138,8 @@ function showLogin(message) {
 
 async function checkSession() {
   try {
-    await api("/api/me");
-    showApp();
+    const me = await api("/api/me");
+    showApp(me.username);
   } catch (e) {
     showLogin();
   }
@@ -146,9 +151,9 @@ async function doLogin() {
   const errEl = document.getElementById("login-error");
   errEl.textContent = "";
   try {
-    await api("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    const result = await api("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
     document.getElementById("login-password").value = "";
-    showApp();
+    showApp(result.username);
   } catch (e) {
     errEl.textContent = e.message || "Login fehlgeschlagen.";
   }

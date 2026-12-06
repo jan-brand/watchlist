@@ -65,17 +65,13 @@ In der `.env` ausfuellen:
 
 - `TMDB_API_KEY` - kostenloser Key von https://www.themoviedb.org/settings/api
   (Account anlegen -> Einstellungen -> API -> "API Key (v3 auth)")
-- `API_KEY` - langer Zufallswert fuer die Firefox-Erweiterung/API, generieren mit:
-  ```bash
-  openssl rand -hex 24
-  ```
-  (Ausgabe in die `.env` bei `API_KEY=` einfuegen)
-- `AUTH_USERNAME` / `AUTH_PASSWORD` - Login fuer die Web-UI (frei waehlbar,
-  sicheres Passwort verwenden - die Seite ist oeffentlich erreichbar)
 - `AUTH_COOKIE_SECURE` auf `true` lassen (so bleibt es, weil hier hinter
   Apache/HTTPS deployt wird)
 - `TMDB_REGION` kann auf `DE` stehen bleiben
 - `REFRESH_INTERVAL_HOURS` kann auf `24` stehen bleiben
+
+Benutzerkonten (Benutzername/Passwort) gehoeren **nicht** in die `.env` -
+die legst du in Schritt 6 per CLI an.
 
 ## 5) Backend-Container starten
 
@@ -96,7 +92,25 @@ curl -s http://127.0.0.1:8000/api/health
 
 Erwartete Ausgabe: `{"status":"ok"}`
 
-## 6) Apache-vHost + Zertifikat einrichten
+## 6) Erstes Konto anlegen
+
+Es gibt kein Registrierungsformular - Konten werden per CLI im Container
+angelegt (fragt das Passwort interaktiv ab, landet nie in der Shell-History):
+
+```bash
+docker compose exec watchlist python -m app.manage create-user dein-name
+```
+
+Weitere Konten (z.B. fuer Familie/Freunde), jedes mit eigener Watchlist:
+
+```bash
+docker compose exec watchlist python -m app.manage create-user <name>
+docker compose exec watchlist python -m app.manage list-users
+docker compose exec watchlist python -m app.manage set-password <name>
+docker compose exec watchlist python -m app.manage delete-user <name>
+```
+
+## 7) Apache-vHost + Zertifikat einrichten
 
 ```bash
 # Benoetigte Apache-Module aktivieren
@@ -121,7 +135,7 @@ richtet die automatische Erneuerung ein (Timer/Cronjob existiert bei dir
 vermutlich schon aus den bestehenden Domains - `sudo certbot renew --dry-run`
 zum Testen).
 
-## 7) Pruefen
+## 8) Pruefen
 
 ```bash
 curl -s https://watchlist.services.jan-brand.space/api/health
@@ -129,17 +143,17 @@ curl -s https://watchlist.services.jan-brand.space/api/health
 
 Erwartete Ausgabe: `{"status":"ok"}`
 
-Im Browser: https://watchlist.services.jan-brand.space/ oeffnen, mit
-`AUTH_USERNAME`/`AUTH_PASSWORD` aus deiner `.env` einloggen, dann suchen &
-hinzufuegen testen.
+Im Browser: https://watchlist.services.jan-brand.space/ oeffnen, mit dem in
+Schritt 6 angelegten Konto einloggen, dann suchen & hinzufuegen testen.
 
-## 8) Firefox-Erweiterung konfigurieren
+## 9) Firefox-Erweiterung konfigurieren
 
 Erweiterung laden/installieren wie in der [README](./README.md#schritt-3-firefox-erweiterung-installieren)
-beschrieben, dann in den Erweiterungs-Einstellungen:
+beschrieben, dann:
 
-- **Backend-URL**: `https://watchlist.services.jan-brand.space`
-- **API-Key**: der gleiche Wert wie `API_KEY` in deiner `.env`
+1. In den Erweiterungs-Einstellungen **Backend-URL** eintragen:
+   `https://watchlist.services.jan-brand.space`, speichern
+2. Erweiterungs-Icon klicken -> im Popup mit Benutzername/Passwort einloggen
 
 ## Updates einspielen
 
@@ -154,6 +168,14 @@ sich am Backend-Port etwas aendert.
 
 ## Troubleshooting
 
+- **Login schlaegt mit "Benutzername oder Passwort falsch" fehl, obwohl
+  alles stimmt**: meistens wurde Schritt 6 (Konto anlegen) noch nicht
+  ausgefuehrt. Pruefen mit
+  `docker compose exec watchlist python -m app.manage list-users`.
+- **Alle Konten ploetzlich ausgeloggt**: Sessions liegen im Arbeitsspeicher
+  des Backend-Containers - ein Neustart (z.B. nach `docker compose up -d
+  --build` bei einem Update) loggt alle aus. Keine Daten gehen verloren,
+  einfach neu einloggen.
 - **`address already in use` beim Container-Start**: ein anderer Prozess
   belegt schon den Port. Pruefen mit `sudo ss -tlnp | grep <port>`. Der
   Watchlist-Container selbst braucht nur `127.0.0.1:8000` frei - falls das

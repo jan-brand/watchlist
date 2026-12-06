@@ -13,18 +13,19 @@
     margin: 0;
     padding: 0.75rem;
   }
-  h2 { font-size: 0.95rem; margin: 0 0 0.5rem 0; }
+  h2 { font-size: 0.95rem; margin: 0 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
   #not-configured { color: #f5a0a0; font-size: 0.85rem; }
   #not-configured a { color: #6ea8fe; }
   .search-row { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
-  input[type=text] {
+  input[type=text], input[type=password] {
     flex: 1; background: #1a1d24; border: 1px solid #2a2e37; color: #e8eaed;
-    padding: 0.4rem 0.6rem; border-radius: 8px; font-size: 0.9rem;
+    padding: 0.4rem 0.6rem; border-radius: 8px; font-size: 0.9rem; width: 100%;
   }
   button {
     background: #6ea8fe; color: #0f1115; border: none; padding: 0.4rem 0.7rem;
     border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
   }
+  button.secondary { background: #2a2e37; color: #e8eaed; }
   #results { display: flex; flex-direction: column; gap: 0.4rem; max-height: 360px; overflow-y: auto; }
   .result {
     display: flex; gap: 0.5rem; background: #1a1d24; border-radius: 8px; padding: 0.4rem;
@@ -38,22 +39,43 @@
   .result button.added { background: #2a2e37; color: #8fd98f; cursor: default; }
   #status { font-size: 0.8rem; color: #9aa0a6; margin-top: 0.4rem; min-height: 1.1em; }
   #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: #6ea8fe; font-size: 0.8rem; }
+  #login-form { display: flex; flex-direction: column; gap: 0.5rem; }
+  #login-error { color: #f5a0a0; font-size: 0.8rem; min-height: 1.1em; }
+  #current-user { font-size: 0.75rem; color: #9aa0a6; font-weight: normal; }
+  #logout-link { color: #9aa0a6; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
 </style>
 </head>
 <body>
-  <h2>🎬 Zur Watchlist hinzufuegen</h2>
+  <!-- State 1: backend URL not configured yet -->
   <div id="not-configured" style="display:none">
     Backend ist noch nicht konfiguriert. <a href="#" id="open-options">Jetzt einrichten</a>.
   </div>
+
+  <!-- State 2: backend configured, but not logged in -->
+  <div id="login-form" style="display:none">
+    <h2>🎬 Einloggen</h2>
+    <input type="text" id="login-username" placeholder="Benutzername" autocomplete="username" />
+    <input type="password" id="login-password" placeholder="Passwort" autocomplete="current-password" />
+    <button id="login-btn">Einloggen</button>
+    <div id="login-error"></div>
+  </div>
+
+  <!-- State 3: logged in -->
   <div id="main" style="display:none">
+    <h2>
+      🎬 Watchlist
+      <span id="current-user"></span>
+    </h2>
     <div class="search-row">
       <input type="text" id="query" placeholder="Film/Serie suchen..." autofocus />
       <button id="search-btn">Suchen</button>
     </div>
     <div id="results"></div>
     <div id="status"></div>
+    <a id="open-watchlist" href="#">Watchlist oeffnen</a>
+    <div style="text-align:center; margin-top:0.4rem;"><span id="logout-link">Logout</span></div>
   </div>
-  <a id="open-watchlist" href="#">Watchlist oeffnen</a>
+
   <script src="popup.js"></script>
 </body>
 </html>

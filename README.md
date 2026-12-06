@@ -1,9 +1,13 @@
 # Watchlist Home Service
 
-Ein selbstgehosteter Service fuer deine Film-/Serien-Watchlist mit automatischer
+Ein selbstgehosteter Service fuer Film-/Serien-Watchlists mit automatischer
 Streaming-Verfuegbarkeitspruefung (Netflix, Prime, Disney+, ...) fuer Deutschland,
-plus eine Firefox-Erweiterung (Desktop & Android), mit der du direkt aus der
-Erweiterungs-Suche Titel zur Watchlist hinzufuegen kannst.
+plus eine Firefox-Erweiterung (Desktop & Android), mit der man direkt aus der
+Erweiterungs-Suche Titel zur eigenen Watchlist hinzufuegen kann.
+
+**Mehrere Konten**: jedes Konto (z.B. fuer dich und Familie/Freunde) hat eine
+eigene, getrennte Watchlist. Konten werden vom Server-Admin per CLI angelegt,
+es gibt keine oeffentliche Selbstregistrierung.
 
 **Status:** funktionierender Prototyp. Siehe "Bekannte Grenzen" unten fuer das,
 was fuer einen produktiven Dauerbetrieb noch fehlt.
@@ -14,16 +18,31 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
   Nutzt die kostenlose [TMDb-API](https://www.themoviedb.org/) (Daten stammen
   von JustWatch) fuer Suche und Streaming-Verfuegbarkeit.
 - **Web-UI**: eine einzelne HTML-Seite, vom Backend selbst ausgeliefert
-  (`https://watchlist.services.jan-brand.space/`). Zeigt die Watchlist,
-  erlaubt Suche/Hinzufuegen/Entfernen und manuelle Regionspruefung.
+  (`https://watchlist.services.jan-brand.space/`). Zeigt nach Login die
+  eigene Watchlist, erlaubt Suche/Hinzufuegen/Entfernen und manuelle
+  Regionspruefung.
 - **Reverse-Proxy**: der bestehende Apache auf dem Server bekommt einen
   zusaetzlichen vHost (`deploy/apache-watchlist.conf`), der per
   `certbot --apache` ein Let's-Encrypt-Zertifikat fuer die Domain holt und
   auf den Backend-Container proxyt. Kein zweiter Webserver noetig.
-- **Firefox-Erweiterung**: Popup mit Suche + "Watchlist"-Button, Kontextmenue
-  ("Text markieren -> zur Watchlist suchen") auf Desktop, Einstellungsseite
-  fuer Backend-URL + API-Key. Laeuft auf Firefox Desktop und Firefox fuer
-  Android (Manifest V3, ab Firefox 118 auf Android unterstuetzt).
+- **Firefox-Erweiterung**: Popup mit eigenem Login (Benutzername/Passwort),
+  Suche + "Watchlist"-Button, Kontextmenue ("Text markieren -> zur Watchlist
+  suchen") auf Desktop, Einstellungsseite fuer die Backend-URL. Laeuft auf
+  Firefox Desktop und Firefox fuer Android (Manifest V3, ab Firefox 118 auf
+  Android unterstuetzt).
+
+### Konten
+
+- Es gibt **kein** Registrierungsformular. Konten werden auf dem Server per
+  CLI angelegt (`docker compose exec watchlist python -m app.manage
+  create-user <name>`, siehe Schritt 3 unten).
+- Jedes Konto hat eine komplett eigene Watchlist - weder die Web-UI noch die
+  Erweiterung zeigen Eintraege anderer Konten.
+- Login funktioniert fuer Web-UI und Erweiterung identisch (gleicher
+  Benutzername/Passwort), aber als getrennte Sessions: Web-UI nutzt ein
+  Cookie, die Erweiterung ein in ihren Einstellungen gespeichertes Token -
+  ein Logout in der Web-UI loggt die Erweiterung also nicht mit aus (und
+  umgekehrt).
 
 Die Standard-Region fuer die automatische Pruefung ist **DE**. Jeder
 Watchlist-Eintrag hat zusaetzlich ein Feld "Region pruefen", mit dem du
@@ -65,13 +84,16 @@ cd watchlist
 
 # 3) Konfiguration anlegen
 cp .env.example .env
-nano .env   # TMDB_API_KEY, API_KEY, AUTH_USERNAME, AUTH_PASSWORD eintragen (siehe Schritt 1 oben)
+nano .env   # TMDB_API_KEY eintragen (siehe Schritt 1 oben)
 
 # 4) Backend-Container starten (bindet nur 127.0.0.1:8000)
 docker compose up -d --build
 curl -s http://127.0.0.1:8000/api/health   # erwartet: {"status":"ok"}
 
-# 5) Apache-vHost + Zertifikat (Details & Troubleshooting in DEPLOY.md)
+# 5) Erstes Konto anlegen (fragt interaktiv nach einem Passwort)
+docker compose exec watchlist python -m app.manage create-user dein-name
+
+# 6) Apache-vHost + Zertifikat (Details & Troubleshooting in DEPLOY.md)
 sudo a2enmod proxy proxy_http headers
 sudo cp deploy/apache-watchlist.conf /etc/apache2/sites-available/watchlist.conf
 sudo a2ensite watchlist
@@ -82,18 +104,31 @@ sudo certbot --apache -d watchlist.services.jan-brand.space
 Danach ist die Watchlist unter **https://watchlist.services.jan-brand.space/**
 erreichbar.
 
+### Weitere Konten anlegen (z.B. fuer Familie/Freunde)
+
+```bash
+docker compose exec watchlist python -m app.manage create-user <name>
+```
+
+Weitere Befehle:
+
+```bash
+docker compose exec watchlist python -m app.manage list-users
+docker compose exec watchlist python -m app.manage set-password <name>
+docker compose exec watchlist python -m app.manage delete-user <name>
+```
+
+Alle vier fragen Passwoerter interaktiv ab (nie als Kommandozeilen-Argument),
+damit nichts in der Shell-History oder in `docker compose logs` landet.
+
 ### Wichtig: oeffentlicher Zugriff absichern
 
-Der Server ist oeffentlich erreichbar. Zwei getrennte Zugaenge schuetzen
-die Watchlist:
-
-- **Web-UI** (`https://watchlist.services.jan-brand.space/`): zeigt zuerst
-  eine Login-Maske, Zugangsdaten sind `AUTH_USERNAME`/`AUTH_PASSWORD` aus
-  deiner `.env`. Nach erfolgreichem Login setzt der Server ein `httponly`-
-  Session-Cookie (30 Tage gueltig).
-- **API / Firefox-Erweiterung**: verlangt bei jedem Aufruf den Header
-  `X-API-Key` (der Wert aus `API_KEY` in deiner `.env`) - ohne den Key gibt
-  es nur HTTP 401.
+Der Server ist oeffentlich erreichbar. Jeder Zugriff - Web-UI wie
+Erweiterung - verlangt ein Login mit einem per CLI angelegten Konto
+(Benutzername/Passwort). Web-UI bekommt dabei ein `httponly`-Session-Cookie
+(30 Tage gueltig), die Erweiterung ein Token, das sie als
+`Authorization: Bearer`-Header mitschickt - beides vom selben `/api/login`
+ausgestellt, aber unabhaengige Sessions.
 
 Dazu kommt:
 
@@ -140,29 +175,34 @@ Edition / Nightly deaktivieren.
 
 1. Rechtsklick auf das Erweiterungs-Icon -> "Einstellungen verwalten" (oder
    beim ersten Oeffnen des Popups auf "Jetzt einrichten" klicken)
-2. **Backend-URL** eintragen: `https://watchlist.services.jan-brand.space`
-3. **API-Key** eintragen: der gleiche Wert wie `API_KEY` in deiner `.env`
-4. Speichern
+2. **Backend-URL** eintragen: `https://watchlist.services.jan-brand.space`,
+   speichern
+3. Erweiterungs-Icon erneut klicken -> im Popup mit dem eigenen
+   Benutzernamen/Passwort einloggen (Konto muss vorher per CLI angelegt sein,
+   siehe oben)
 
 Danach: Erweiterungs-Icon klicken -> Titel suchen -> "+ Watchlist" klicken.
+Landet in der Watchlist des eingeloggten Kontos. Mehrere Personen auf
+demselben Geraet/Firefox-Profil muessten sich jeweils aus- und wieder
+einloggen (es gibt keine Profil-Umschaltung innerhalb der Erweiterung).
 
 ## API-Uebersicht (fuer eigene Erweiterungen/Skripte)
 
-Alle Endpunkte (ausser `/api/health`, `/api/login`) benoetigen entweder den
-Header `X-API-Key: <dein-key>` oder ein gueltiges Session-Cookie aus
-`/api/login`.
+Alle Endpunkte (ausser `/api/health`, `/api/login`) benoetigen entweder
+einen `Authorization: Bearer <token>`-Header oder ein gueltiges
+Session-Cookie - beide kommen aus `/api/login`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| POST | `/api/login` | `{username, password}` -> setzt Session-Cookie (fuer die Web-UI) |
-| POST | `/api/logout` | Session-Cookie invalidieren |
-| GET | `/api/me` | Prueft, ob eingeloggt (per Cookie oder API-Key) |
+| POST | `/api/login` | `{username, password}` -> Session-Cookie + Token im Response-Body |
+| POST | `/api/logout` | Eigene Session invalidieren |
+| GET | `/api/me` | Prueft Login, liefert `{username}` |
 | GET | `/api/search?q=matrix` | TMDb-Suche (Filme + Serien) |
-| GET | `/api/watchlist` | Watchlist mit gecachten DE-Anbietern |
-| POST | `/api/watchlist` | `{tmdb_id, media_type}` hinzufuegen |
-| DELETE | `/api/watchlist/{id}` | Eintrag entfernen |
-| POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen |
-| GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer anderen Region |
+| GET | `/api/watchlist` | Eigene Watchlist mit gecachten DE-Anbietern |
+| POST | `/api/watchlist` | `{tmdb_id, media_type}` zur eigenen Watchlist hinzufuegen |
+| DELETE | `/api/watchlist/{id}` | Eigenen Eintrag entfernen |
+| POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen (nur eigene Eintraege) |
+| GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer anderen Region (nur eigene Eintraege) |
 
 Interaktive API-Doku (Swagger): `https://watchlist.services.jan-brand.space/docs`
 
@@ -177,11 +217,12 @@ Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
 
 ## Bekannte Grenzen des Prototyps
 
-- **Ein Nutzer, ein Login**: `AUTH_USERNAME`/`AUTH_PASSWORD` sind ein
-  einzelnes Konto fuer die Web-UI, kein echtes Mehrbenutzer-System.
-  Sessions liegen im Arbeitsspeicher - ein Neustart des Backends loggt die
-  Web-UI aus (die Erweiterung ist davon nicht betroffen, sie nutzt weiter
-  den API-Key).
+- **Sessions liegen im Arbeitsspeicher**: ein Neustart des Backends loggt
+  alle Konten aus (Web-UI und Erweiterung) - einfach neu einloggen, es gehen
+  keine Watchlist-Daten verloren.
+- **Keine Passwort-Reset-Funktion**: nur per CLI (`set-password`) aenderbar,
+  es gibt keine "Passwort vergessen"-Mail (der Service verschickt generell
+  keine E-Mails).
 - **TMDb-Daten sind nicht immer 100% exakt** (JustWatch-Datenbasis, kann bei
   neuen Titeln verzoegert oder luecenhaft sein).
 - **SQLite** reicht fuer eine private Watchlist locker aus, ist aber nicht

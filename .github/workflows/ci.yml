@@ -28,10 +28,13 @@ jobs:
       - name: Import FastAPI app
         working-directory: backend
         env:
-          API_KEY: ci-dummy-key
           TMDB_API_KEY: ci-dummy-key
           REFRESH_INTERVAL_HOURS: "0"
         run: python -c "import app.main; print('app imports cleanly')"
+
+      - name: Import manage.py (account CLI)
+        working-directory: backend
+        run: python -c "import app.manage; print('app.manage imports cleanly')"
 
   extension:
     name: Firefox extension (manifest + JS syntax check)

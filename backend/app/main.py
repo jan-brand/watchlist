@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,8 +13,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from . import auth, tmdb
-from .auth import require_api_key
-from .db import WatchlistItem, get_session, init_db
+from .db import User, WatchlistItem, get_session, init_db
 
 logger = logging.getLogger("watchlist")
 
@@ -22,8 +21,8 @@ app = FastAPI(title="Watchlist Home Service")
 
 # The Firefox extension calls this API from a moz-extension:// origin, and
 # the browser-based web UI may be opened from any host/port during local
-# testing, so CORS is wide open here. The X-API-Key requirement is what
-# actually protects the data, not CORS.
+# testing, so CORS is wide open here. Per-account auth (session cookie or
+# Authorization header, see auth.py) is what actually protects the data.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -32,8 +31,9 @@ app.add_middleware(
 )
 
 # How often the background job re-checks default-region (DE) availability
-# for every watchlist item, in hours. Set REFRESH_INTERVAL_HOURS=0 to disable
-# the background job entirely and rely only on manual "Neu pruefen" clicks.
+# for every watchlist item (across all accounts), in hours. Set
+# REFRESH_INTERVAL_HOURS=0 to disable the background job entirely and rely
+# only on manual "Neu pruefen" clicks.
 REFRESH_INTERVAL_HOURS = float(os.environ.get("REFRESH_INTERVAL_HOURS", "24"))
 
 _background_task: Optional[asyncio.Task] = None
@@ -60,6 +60,9 @@ async def _refresh_one(item_id: int) -> None:
 
 
 async def _refresh_all_once() -> None:
+    # Watch-provider data (DE availability) is the same for a given title
+    # regardless of whose watchlist it's on, so this still refreshes every
+    # item across every account in one pass rather than per-user.
     with get_session() as session:
         ids = [i.id for i in session.exec(select(WatchlistItem)).all()]
 
@@ -143,15 +146,29 @@ def _to_out(item: WatchlistItem) -> WatchlistItemOut:
     )
 
 
-# ---------- Login (web UI session, separate from the extension's API key) ----------
+def _get_own_item_or_404(session, item_id: int, user: User) -> WatchlistItem:
+    """Fetch a watchlist item and make sure it belongs to the logged-in
+    account. An item that exists but belongs to someone else is reported as
+    404, not 403 - don't reveal that the id exists on another account.
+    """
+    item = session.get(WatchlistItem, item_id)
+    if not item or item.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Nicht gefunden.")
+    return item
+
+
+# ---------- Login (per-account session; accounts are created via the CLI, see app/manage.py) ----------
 
 
 @app.post("/api/login")
 def login(req: LoginRequest, response: Response):
-    if not auth.check_login(req.username, req.password):
+    with get_session() as session:
+        user = session.exec(select(User).where(User.username == req.username)).first()
+
+    if not user or not auth.verify_password(req.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch.")
 
-    token = auth.create_session()
+    token = auth.create_session(user.id)
     response.set_cookie(
         key=auth.SESSION_COOKIE_NAME,
         value=token,
@@ -161,28 +178,41 @@ def login(req: LoginRequest, response: Response):
         max_age=auth.SESSION_TTL_SECONDS,
         path="/",
     )
-    return {"ok": True}
+    # The token is also returned in the body for the Firefox extension,
+    # which stores it and sends it back as "Authorization: Bearer <token>"
+    # (a moz-extension:// context can't rely on this cookie being sent).
+    # The web UI ignores this field and relies on the cookie instead.
+    return {"ok": True, "token": token, "username": user.username}
 
 
 @app.post("/api/logout")
-def logout(response: Response, watchlist_session: Optional[str] = Cookie(default=None)):
-    auth.destroy_session(watchlist_session)
+def logout(
+    response: Response,
+    authorization: str = Header(default=""),
+    watchlist_session: Optional[str] = Cookie(default=None),
+):
+    token = None
+    if authorization.startswith("Bearer "):
+        token = authorization[len("Bearer ") :].strip()
+    if not token:
+        token = watchlist_session
+    auth.destroy_session(token)
     response.delete_cookie(auth.SESSION_COOKIE_NAME, path="/")
     return {"ok": True}
 
 
-@app.get("/api/me", dependencies=[Depends(require_api_key)])
-def me():
-    """Used by the web UI on load to check whether it's already logged in
-    (valid session cookie) or needs to show the login form."""
-    return {"ok": True}
+@app.get("/api/me")
+def me(current_user: User = Depends(auth.get_current_user)):
+    """Used by the web UI / extension on load to check whether there's
+    already a valid session, and to show which account is logged in."""
+    return {"username": current_user.username}
 
 
 # ---------- Search (TMDb passthrough) ----------
 
 
-@app.get("/api/search", dependencies=[Depends(require_api_key)])
-async def search(q: str):
+@app.get("/api/search")
+async def search(q: str, current_user: User = Depends(auth.get_current_user)):
     if not q or len(q.strip()) < 2:
         raise HTTPException(status_code=400, detail="Suchbegriff zu kurz.")
     try:
@@ -191,25 +221,33 @@ async def search(q: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ---------- Watchlist CRUD ----------
+# ---------- Watchlist CRUD (every item is scoped to the logged-in account) ----------
 
 
-@app.get("/api/watchlist", dependencies=[Depends(require_api_key)])
-def list_watchlist() -> list[WatchlistItemOut]:
+@app.get("/api/watchlist")
+def list_watchlist(current_user: User = Depends(auth.get_current_user)) -> list[WatchlistItemOut]:
     with get_session() as session:
-        items = session.exec(select(WatchlistItem).order_by(WatchlistItem.added_at.desc())).all()
+        items = session.exec(
+            select(WatchlistItem)
+            .where(WatchlistItem.user_id == current_user.id)
+            .order_by(WatchlistItem.added_at.desc())
+        ).all()
         return [_to_out(i) for i in items]
 
 
-@app.post("/api/watchlist", dependencies=[Depends(require_api_key)])
-async def add_to_watchlist(req: AddItemRequest) -> WatchlistItemOut:
+@app.post("/api/watchlist")
+async def add_to_watchlist(
+    req: AddItemRequest, current_user: User = Depends(auth.get_current_user)
+) -> WatchlistItemOut:
     if req.media_type not in ("movie", "tv"):
         raise HTTPException(status_code=400, detail="media_type muss 'movie' oder 'tv' sein.")
 
     with get_session() as session:
         existing = session.exec(
             select(WatchlistItem).where(
-                WatchlistItem.tmdb_id == req.tmdb_id, WatchlistItem.media_type == req.media_type
+                WatchlistItem.user_id == current_user.id,
+                WatchlistItem.tmdb_id == req.tmdb_id,
+                WatchlistItem.media_type == req.media_type,
             )
         ).first()
         if existing:
@@ -220,7 +258,7 @@ async def add_to_watchlist(req: AddItemRequest) -> WatchlistItemOut:
         except tmdb.TMDbError as e:
             raise HTTPException(status_code=500, detail=str(e))
 
-        item = WatchlistItem(**details)
+        item = WatchlistItem(user_id=current_user.id, **details)
 
         # Fetch and cache default-region (DE) providers right away so the
         # watchlist view doesn't need a round-trip per item on every load.
@@ -237,24 +275,22 @@ async def add_to_watchlist(req: AddItemRequest) -> WatchlistItemOut:
         return _to_out(item)
 
 
-@app.delete("/api/watchlist/{item_id}", dependencies=[Depends(require_api_key)])
-def delete_from_watchlist(item_id: int):
+@app.delete("/api/watchlist/{item_id}")
+def delete_from_watchlist(item_id: int, current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
-        item = session.get(WatchlistItem, item_id)
-        if not item:
-            raise HTTPException(status_code=404, detail="Nicht gefunden.")
+        item = _get_own_item_or_404(session, item_id, current_user)
         session.delete(item)
         session.commit()
     return {"ok": True}
 
 
-@app.post("/api/watchlist/{item_id}/refresh", dependencies=[Depends(require_api_key)])
-async def refresh_providers(item_id: int) -> WatchlistItemOut:
+@app.post("/api/watchlist/{item_id}/refresh")
+async def refresh_providers(
+    item_id: int, current_user: User = Depends(auth.get_current_user)
+) -> WatchlistItemOut:
     """Re-check default-region (DE) availability for one item."""
     with get_session() as session:
-        item = session.get(WatchlistItem, item_id)
-        if not item:
-            raise HTTPException(status_code=404, detail="Nicht gefunden.")
+        item = _get_own_item_or_404(session, item_id, current_user)
 
         try:
             providers = await tmdb.get_watch_providers(item.media_type, item.tmdb_id)
@@ -269,16 +305,16 @@ async def refresh_providers(item_id: int) -> WatchlistItemOut:
         return _to_out(item)
 
 
-@app.get("/api/watchlist/{item_id}/providers", dependencies=[Depends(require_api_key)])
-async def providers_for_region(item_id: int, region: str):
+@app.get("/api/watchlist/{item_id}/providers")
+async def providers_for_region(
+    item_id: int, region: str, current_user: User = Depends(auth.get_current_user)
+):
     """Manual, on-demand lookup for a *different* region than the default,
     e.g. when you've switched your VPN to another country and want to check
     availability there. Not cached, always a live TMDb call.
     """
     with get_session() as session:
-        item = session.get(WatchlistItem, item_id)
-        if not item:
-            raise HTTPException(status_code=404, detail="Nicht gefunden.")
+        item = _get_own_item_or_404(session, item_id, current_user)
 
     if not region or len(region) != 2:
         raise HTTPException(status_code=400, detail="region muss ein 2-Buchstaben-Laendercode sein, z.B. 'US'.")

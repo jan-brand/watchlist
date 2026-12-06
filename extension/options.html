@@ -24,15 +24,18 @@
 </head>
 <body>
   <h1>⚙️ Watchlist-Erweiterung einrichten</h1>
-  <label for="backendUrl">Backend-URL (deine Strato-VM)</label>
-  <input id="backendUrl" type="text" placeholder="https://watchlist.deine-domain.de" />
-  <div class="hint">Ohne abschliessenden Schraegstrich, z.B. https://watchlist.example.com oder http://1.2.3.4:8000</div>
-
-  <label for="apiKey">API-Key (gleicher Wert wie API_KEY in deiner .env)</label>
-  <input id="apiKey" type="password" placeholder="dein-api-key" />
+  <label for="backendUrl">Backend-URL (dein Server)</label>
+  <input id="backendUrl" type="text" placeholder="https://watchlist.services.jan-brand.space" />
+  <div class="hint">Ohne abschliessenden Schraegstrich.</div>
 
   <button id="save">Speichern</button>
   <span id="saved" style="display:none">Gespeichert ✓</span>
+
+  <div class="hint" style="margin-top:1.5rem;">
+    Dein Benutzername/Passwort fuer dein persoenliches Konto gibst du direkt
+    im Erweiterungs-Popup ein (Icon in der Symbolleiste anklicken), nicht hier.
+    Ein Konto legt der Server-Admin per CLI an.
+  </div>
 
   <script src="options.js"></script>
 </body>

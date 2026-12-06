@@ -1,6 +1,11 @@
-// Firefox WebExtension popup script: search the user's self-hosted backend
-// (which itself proxies TMDb) and let the user add a result to their
-// watchlist with one click.
+// Firefox WebExtension popup script: log in to the user's self-hosted
+// backend with their personal account, then search it (which itself
+// proxies TMDb) and let them add a result to their own watchlist.
+//
+// Auth uses a bearer token (returned by POST /api/login and stored in
+// browser.storage.local), sent as "Authorization: Bearer <token>" on every
+// request - not a cookie, since a moz-extension:// background/popup
+// context can't reliably rely on cross-site cookies being sent/kept.
 
 const browserApi = typeof browser !== "undefined" ? browser : chrome;
 
@@ -8,26 +13,31 @@ const statusEl = document.getElementById("status");
 const resultsEl = document.getElementById("results");
 
 async function getConfig() {
-  const { backendUrl, apiKey } = await browserApi.storage.local.get(["backendUrl", "apiKey"]);
-  return { backendUrl: (backendUrl || "").replace(/\/+$/, ""), apiKey: apiKey || "" };
+  const { backendUrl, token, username } = await browserApi.storage.local.get([
+    "backendUrl",
+    "token",
+    "username",
+  ]);
+  return { backendUrl: (backendUrl || "").replace(/\/+$/, ""), token: token || "", username: username || "" };
 }
 
 async function apiFetch(path, options = {}) {
-  const { backendUrl, apiKey } = await getConfig();
-  if (!backendUrl || !apiKey) {
-    throw new Error("NOT_CONFIGURED");
-  }
-  const res = await fetch(backendUrl + path, {
-    ...options,
-    headers: { "Content-Type": "application/json", "X-API-Key": apiKey, ...(options.headers || {}) },
-  });
+  const { backendUrl, token } = await getConfig();
+  if (!backendUrl) throw new Error("NOT_CONFIGURED");
+
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(backendUrl + path, { ...options, headers });
   if (!res.ok) {
     let detail = res.statusText;
     try {
       const body = await res.json();
       detail = body.detail || detail;
     } catch (_) {}
-    throw new Error(detail);
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
@@ -73,32 +83,47 @@ async function doSearch() {
     statusEl.textContent = items.length === 0 ? "Keine Treffer." : "";
     for (const item of items) resultsEl.appendChild(renderResult(item));
   } catch (e) {
+    if (e.status === 401) { showState("login"); return; }
     statusEl.textContent = "Fehler: " + e.message;
   }
 }
 
-async function init() {
-  const { backendUrl, apiKey } = await getConfig();
-  const configured = Boolean(backendUrl && apiKey);
-  document.getElementById("not-configured").style.display = configured ? "none" : "block";
-  document.getElementById("main").style.display = configured ? "block" : "none";
+function showState(state) {
+  document.getElementById("not-configured").style.display = state === "not-configured" ? "block" : "none";
+  document.getElementById("login-form").style.display = state === "login" ? "flex" : "none";
+  document.getElementById("main").style.display = state === "main" ? "block" : "none";
+}
 
-  if (configured) {
-    document.getElementById("open-watchlist").href = backendUrl + "/";
+async function doLogin() {
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  const errEl = document.getElementById("login-error");
+  errEl.textContent = "";
+  try {
+    const result = await apiFetch("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    await browserApi.storage.local.set({ token: result.token, username: result.username });
+    document.getElementById("login-password").value = "";
+    await enterMain(result.username);
+  } catch (e) {
+    errEl.textContent = e.message || "Login fehlgeschlagen.";
   }
+}
 
-  document.getElementById("open-options").addEventListener("click", (e) => {
-    e.preventDefault();
-    browserApi.runtime.openOptionsPage();
-  });
-  document.getElementById("open-watchlist").addEventListener("click", (e) => {
-    if (!configured) e.preventDefault();
-  });
+async function doLogout() {
+  try {
+    await apiFetch("/api/logout", { method: "POST" });
+  } catch (e) {
+    // ignore network errors on logout - we clear the local token regardless
+  }
+  await browserApi.storage.local.remove(["token", "username"]);
+  showState("login");
+}
 
-  document.getElementById("search-btn").addEventListener("click", doSearch);
-  document.getElementById("query").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") doSearch();
-  });
+async function enterMain(username) {
+  const { backendUrl } = await getConfig();
+  document.getElementById("current-user").textContent = username ? `(${username})` : "";
+  document.getElementById("open-watchlist").href = backendUrl + "/";
+  showState("main");
 
   // If the popup was opened via the "Zur Watchlist hinzufuegen" context-menu
   // action with a pre-filled search term (see background.js), search right away.
@@ -106,8 +131,50 @@ async function init() {
   if (pendingQuery) {
     document.getElementById("query").value = pendingQuery;
     await browserApi.storage.local.remove("pendingQuery");
-    if (configured) doSearch();
+    doSearch();
   }
 }
+
+async function init() {
+  document.getElementById("open-options").addEventListener("click", (e) => {
+    e.preventDefault();
+    browserApi.runtime.openOptionsPage();
+  });
+
+  const { backendUrl, token, username } = await getConfig();
+
+  if (!backendUrl) {
+    showState("not-configured");
+    return;
+  }
+
+  if (!token) {
+    showState("login");
+    return;
+  }
+
+  // Validate the stored token still works (e.g. backend wasn't restarted,
+  // account wasn't deleted) before showing the main screen.
+  try {
+    const me = await apiFetch("/api/me");
+    await enterMain(me.username || username);
+  } catch (e) {
+    await browserApi.storage.local.remove(["token", "username"]);
+    showState("login");
+  }
+}
+
+document.getElementById("login-btn").addEventListener("click", doLogin);
+document.getElementById("login-password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLogin();
+});
+document.getElementById("login-username").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLogin();
+});
+document.getElementById("logout-link").addEventListener("click", doLogout);
+document.getElementById("search-btn").addEventListener("click", doSearch);
+document.getElementById("query").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doSearch();
+});
 
 init();
