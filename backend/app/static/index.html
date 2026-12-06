@@ -21,11 +21,13 @@
     padding: 1.5rem;
   }
   h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 0.75rem 0; }
   .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.9rem; }
-  input {
+  input, textarea, select {
     background: var(--card); border: 1px solid #2a2e37; color: var(--text);
-    padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.95rem;
+    padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.95rem; font-family: inherit;
   }
+  textarea { width: 100%; resize: vertical; min-height: 3.2em; }
   button {
     background: var(--accent); color: #0f1115; border: none;
     padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600;
@@ -33,9 +35,10 @@
   }
   button.secondary { background: #2a2e37; color: var(--text); }
   button.danger { background: #c0392b; color: white; }
+  button:disabled { opacity: 0.5; cursor: default; }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 1rem;
   }
   .card {
@@ -52,11 +55,62 @@
   }
   .badge.flatrate { background: #1e4620; color: #8fd98f; }
   .badge.none { background: #442222; color: #f5a0a0; }
+  .badge.subscribed { background: #8fd98f; color: #0f1115; font-weight: 700; }
   .row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: auto; }
   .region-search { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
   .region-search input { width: 70px; }
   #empty { color: var(--muted); margin-top: 2rem; }
-  #region-result { font-size: 0.8rem; margin-top: 0.3rem; }
+  .region-result { font-size: 0.8rem; margin-top: 0.3rem; }
+
+  /* Status pills */
+  .status-row { display: flex; gap: 0.3rem; }
+  .status-btn {
+    flex: 1; background: #2a2e37; color: var(--muted); border: none;
+    padding: 0.3rem 0.4rem; border-radius: 6px; font-size: 0.72rem; cursor: pointer; font-weight: 600;
+  }
+  .status-btn.active { background: var(--accent); color: #0f1115; }
+
+  /* Star rating */
+  .stars { display: flex; gap: 0.15rem; cursor: pointer; }
+  .star { font-size: 1.1rem; color: #3a3f4a; }
+  .star.filled { color: #f5c518; }
+
+  /* Filter tabs above watchlist grid */
+  .filter-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; }
+  .filter-tabs button { background: #2a2e37; color: var(--text); }
+  .filter-tabs button.active { background: var(--accent); color: #0f1115; }
+
+  /* Top-level nav */
+  #nav { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; border-bottom: 1px solid #2a2e37; padding-bottom: 0.8rem; }
+  #nav button { background: none; color: var(--muted); font-weight: 600; }
+  #nav button.active { color: var(--accent); }
+  .nav-badge {
+    background: #c0392b; color: white; border-radius: 999px; font-size: 0.7rem;
+    padding: 0.05rem 0.4rem; margin-left: 0.3rem;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Settings view */
+  .settings-section { max-width: 520px; margin-bottom: 2rem; }
+  .provider-checks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem 0; }
+  .provider-check { display: flex; align-items: center; gap: 0.3rem; background: var(--card); padding: 0.3rem 0.6rem; border-radius: 8px; font-size: 0.85rem; }
+  .provider-check input { width: auto; padding: 0; }
+  .settings-field { margin-bottom: 0.8rem; }
+  .settings-field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.3rem; }
+  .settings-field input { width: 100%; }
+  #settings-saved { color: #8fd98f; font-size: 0.85rem; margin-left: 0.5rem; }
+
+  /* Suggestions view */
+  .suggestion-card { display: flex; gap: 0.6rem; background: var(--card); border-radius: 10px; padding: 0.6rem; margin-bottom: 0.6rem; align-items: center; }
+  .suggestion-card img { width: 46px; height: 69px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
+  .suggestion-meta { flex: 1; min-width: 0; }
+  .suggestion-from { color: var(--muted); font-size: 0.78rem; }
+
+  .suggest-row { display: flex; gap: 0.3rem; margin-top: 0.3rem; }
+  .suggest-row select { flex: 1; font-size: 0.78rem; padding: 0.3rem 0.4rem; }
+  .suggest-row button { font-size: 0.75rem; padding: 0.3rem 0.5rem; }
 
   /* ---- Login screen ---- */
   #login-screen {
@@ -88,21 +142,80 @@
       <button class="secondary" id="logout-btn">Logout</button>
     </div>
   </div>
-  <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen.</div>
 
-  <div id="empty" style="display:none">Noch keine Eintraege. Fuege Titel ueber die Firefox-Erweiterung hinzu, oder hier suchen:</div>
-
-  <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
-    <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
-    <button onclick="doSearch()">Suchen</button>
+  <div id="nav">
+    <button data-view="watchlist" class="active">Watchlist</button>
+    <button data-view="suggestions">Vorschlaege <span id="suggestion-count" class="nav-badge" style="display:none"></span></button>
+    <button data-view="settings">Einstellungen</button>
   </div>
-  <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
 
-  <div id="watchlist" class="grid"></div>
+  <!-- ===== Watchlist view ===== -->
+  <div id="view-watchlist" class="view active">
+    <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Fuer andere Regionen (z.B. nach VPN-Wechsel) manuell pruefen. Abonnierte Dienste sind hervorgehoben.</div>
+
+    <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
+      <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
+      <button onclick="doSearch()">Suchen</button>
+    </div>
+    <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
+
+    <div class="filter-tabs">
+      <button data-filter="alle" class="active">Alle</button>
+      <button data-filter="geplant">Geplant</button>
+      <button data-filter="schaue">Am Schauen</button>
+      <button data-filter="fertig">Fertig</button>
+    </div>
+
+    <div id="empty" style="display:none">Noch keine Eintraege in dieser Ansicht.</div>
+    <div id="watchlist" class="grid"></div>
+  </div>
+
+  <!-- ===== Suggestions view ===== -->
+  <div id="view-suggestions" class="view">
+    <h2>Vorschlaege von anderen Konten</h2>
+    <div id="suggestions-empty" class="sub" style="display:none">Keine offenen Vorschlaege.</div>
+    <div id="suggestions-list"></div>
+  </div>
+
+  <!-- ===== Settings view ===== -->
+  <div id="view-settings" class="view">
+    <div class="settings-section">
+      <h2>Abonnierte Streaming-Dienste</h2>
+      <div class="sub">Wird genutzt, um "schon vorhanden"-Badges hervorzuheben und um Benachrichtigungen auf relevante Dienste zu beschraenken.</div>
+      <div id="provider-checks" class="provider-checks"></div>
+      <div style="display:flex; gap:0.4rem; margin-bottom:0.8rem;">
+        <input id="custom-provider" placeholder="Weiterer Dienst (genauer TMDb-Name)..." style="flex:1;" />
+        <button class="secondary" id="add-custom-provider">Hinzufuegen</button>
+      </div>
+      <button id="save-providers">Speichern</button>
+      <span id="providers-saved" style="display:none" class="card-meta">Gespeichert ✓</span>
+    </div>
+
+    <div class="settings-section">
+      <h2>Benachrichtigungen bei neuer Verfuegbarkeit</h2>
+      <div class="sub">Wird beim automatischen Hintergrund-Check (und beim manuellen "Neu pruefen") ausgeloest, wenn ein Titel neu bei einem deiner abonnierten Dienste verfuegbar ist. Ohne Abo-Auswahl oben wird bei jedem neuen Anbieter benachrichtigt.</div>
+      <div class="settings-field">
+        <label for="notify-ntfy">ntfy-Topic (Push, z.B. via ntfy.sh App)</label>
+        <input id="notify-ntfy" placeholder="z.B. jans-geheimes-watchlist-topic" />
+      </div>
+      <div class="settings-field">
+        <label for="notify-email">E-Mail</label>
+        <input id="notify-email" type="email" placeholder="du@example.com" />
+      </div>
+      <button id="save-notifications">Speichern</button>
+      <span id="notifications-saved" style="display:none" class="card-meta">Gespeichert ✓</span>
+    </div>
+  </div>
 </div>
 
 <script>
 const API_BASE = ""; // same origin
+const STATUSES = ["geplant", "schaue", "fertig"];
+const STATUS_LABELS = { geplant: "Geplant", schaue: "Schaue", fertig: "Fertig" };
+
+let subscribedProviders = [];
+let otherUsers = [];
+let currentFilter = "alle";
 
 // Every request relies on the httponly session cookie set by /api/login -
 // fetch sends cookies automatically for same-origin requests, no header
@@ -127,7 +240,7 @@ function showApp(username) {
   document.getElementById("login-screen").style.display = "none";
   document.getElementById("app").style.display = "block";
   document.getElementById("current-user").textContent = username ? `angemeldet als ${username}` : "";
-  loadWatchlist();
+  initApp();
 }
 
 function showLogin(message) {
@@ -175,6 +288,48 @@ document.getElementById("login-username").addEventListener("keydown", (e) => {
 
 window.addEventListener("load", checkSession);
 
+// ---------- Navigation ----------
+
+function switchView(view) {
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${view}`));
+  if (view === "suggestions") loadSuggestions();
+  if (view === "settings") loadSettings();
+}
+
+document.querySelectorAll("#nav button").forEach(btn => {
+  btn.addEventListener("click", () => switchView(btn.dataset.view));
+});
+
+async function initApp() {
+  try {
+    const providersData = await api("/api/account/providers");
+    subscribedProviders = providersData.subscribed || [];
+  } catch (e) { /* ignore - badges just won't be highlighted */ }
+
+  try {
+    otherUsers = await api("/api/users");
+  } catch (e) { otherUsers = []; }
+
+  loadWatchlist();
+  refreshSuggestionBadge();
+}
+
+async function refreshSuggestionBadge() {
+  try {
+    const suggestions = await api("/api/suggestions");
+    const badge = document.getElementById("suggestion-count");
+    if (suggestions.length > 0) {
+      badge.textContent = suggestions.length;
+      badge.style.display = "inline";
+    } else {
+      badge.style.display = "none";
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---------- Watchlist ----------
+
 function providerBadges(providers) {
   if (!providers || providers.available === false) {
     return '<span class="badge none">Nicht verfuegbar</span>';
@@ -183,7 +338,19 @@ function providerBadges(providers) {
   if (all.length === 0) {
     return '<span class="badge none">Kein Abo-Stream (ggf. Kauf/Leihe)</span>';
   }
-  return all.map(p => `<span class="badge flatrate">${p.name}</span>`).join("");
+  return all.map(p => {
+    const mine = subscribedProviders.includes(p.name);
+    return `<span class="badge ${mine ? "subscribed" : "flatrate"}">${p.name}</span>`;
+  }).join("");
+}
+
+function starRow(itemId, rating) {
+  let html = `<div class="stars" data-id="${itemId}">`;
+  for (let i = 1; i <= 5; i++) {
+    html += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}">★</span>`;
+  }
+  html += "</div>";
+  return html;
 }
 
 async function loadWatchlist() {
@@ -192,39 +359,108 @@ async function loadWatchlist() {
   list.innerHTML = "Lade...";
   try {
     const items = await api("/api/watchlist");
-    empty.style.display = items.length === 0 ? "block" : "none";
-    list.innerHTML = items.map(renderCard).join("");
+    const filtered = currentFilter === "alle" ? items : items.filter(i => i.status === currentFilter);
+    empty.style.display = filtered.length === 0 ? "block" : "none";
+    list.innerHTML = filtered.map(renderCard).join("");
+    attachCardHandlers();
   } catch (e) {
     if (e.status === 401) { showLogin(); return; }
     list.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
   }
 }
 
+function userOptionsHtml() {
+  return otherUsers.map(u => `<option value="${u.username}">${u.username}</option>`).join("");
+}
+
 function renderCard(item) {
   const poster = item.poster_url || "";
+  const statusButtons = STATUSES.map(s =>
+    `<button class="status-btn ${item.status === s ? "active" : ""}" data-action="status" data-status="${s}">${STATUS_LABELS[s]}</button>`
+  ).join("");
+  const suggestOptions = otherUsers.length > 0
+    ? `<div class="suggest-row">
+         <select class="suggest-target">${userOptionsHtml()}</select>
+         <button class="secondary" data-action="suggest">Vorschlagen</button>
+       </div>`
+    : "";
+
   return `
     <div class="card" data-id="${item.id}">
       ${poster ? `<img src="${poster}" alt="">` : ""}
       <div class="card-body">
         <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
         <div class="card-meta">${item.media_type === "movie" ? "Film" : "Serie"}</div>
+        <div class="status-row">${statusButtons}</div>
         <div>${providerBadges(item.providers)}</div>
+        ${starRow(item.id, item.rating || 0)}
+        <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
         <div class="region-search">
-          <input type="text" placeholder="US" maxlength="2" id="region-${item.id}">
-          <button class="secondary" onclick="checkRegion(${item.id})">Region pruefen</button>
+          <input type="text" placeholder="US" maxlength="2" class="region-input">
+          <button class="secondary" data-action="check-region">Region pruefen</button>
         </div>
-        <div id="region-result-${item.id}"></div>
+        <div class="region-result"></div>
+        ${suggestOptions}
         <div class="row">
-          <button class="secondary" onclick="refreshItem(${item.id})">DE neu pruefen</button>
-          <button class="danger" onclick="removeItem(${item.id})">Entfernen</button>
+          <button class="secondary" data-action="refresh">DE neu pruefen</button>
+          <button class="danger" data-action="remove">Entfernen</button>
         </div>
       </div>
     </div>`;
 }
 
-async function checkRegion(id) {
-  const region = document.getElementById(`region-${id}`).value.trim().toUpperCase();
-  const resultEl = document.getElementById(`region-result-${id}`);
+function attachCardHandlers() {
+  document.querySelectorAll("#watchlist .card").forEach(card => {
+    const id = parseInt(card.dataset.id, 10);
+
+    card.querySelectorAll('[data-action="status"]').forEach(btn => {
+      btn.addEventListener("click", () => setStatus(id, btn.dataset.status));
+    });
+    card.querySelectorAll(".star").forEach(star => {
+      star.addEventListener("click", () => setRating(id, parseInt(star.dataset.value, 10)));
+    });
+    const notesField = card.querySelector(".notes-field");
+    if (notesField) {
+      notesField.addEventListener("blur", () => saveNotes(id, notesField.value));
+    }
+    const regionBtn = card.querySelector('[data-action="check-region"]');
+    if (regionBtn) regionBtn.addEventListener("click", () => checkRegion(id, card));
+
+    const refreshBtn = card.querySelector('[data-action="refresh"]');
+    if (refreshBtn) refreshBtn.addEventListener("click", () => refreshItem(id));
+
+    const removeBtn = card.querySelector('[data-action="remove"]');
+    if (removeBtn) removeBtn.addEventListener("click", () => removeItem(id));
+
+    const suggestBtn = card.querySelector('[data-action="suggest"]');
+    if (suggestBtn) {
+      suggestBtn.addEventListener("click", () => {
+        const select = card.querySelector(".suggest-target");
+        suggestItem(id, select.value, suggestBtn);
+      });
+    }
+  });
+}
+
+async function setStatus(id, status) {
+  await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+  loadWatchlist();
+}
+
+async function setRating(id, rating) {
+  await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ rating }) });
+  loadWatchlist();
+}
+
+async function saveNotes(id, notes) {
+  try {
+    await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ notes }) });
+  } catch (e) { /* ignore - field just keeps its value */ }
+}
+
+async function checkRegion(id, card) {
+  const region = card.querySelector(".region-input").value.trim().toUpperCase();
+  const resultEl = card.querySelector(".region-result");
   if (region.length !== 2) { resultEl.textContent = "Bitte 2-Buchstaben-Code eingeben (z.B. US)."; return; }
   resultEl.textContent = "Pruefe...";
   try {
@@ -246,6 +482,33 @@ async function removeItem(id) {
   loadWatchlist();
 }
 
+async function suggestItem(id, toUsername, btn) {
+  if (!toUsername) return;
+  btn.disabled = true;
+  const original = btn.textContent;
+  try {
+    const result = await api(`/api/watchlist/${id}/suggest`, {
+      method: "POST",
+      body: JSON.stringify({ to_username: toUsername }),
+    });
+    btn.textContent = result.already_suggested ? "Bereits vorgeschlagen" : "Vorgeschlagen ✓";
+  } catch (e) {
+    btn.textContent = "Fehler";
+  } finally {
+    setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 2000);
+  }
+}
+
+document.querySelectorAll(".filter-tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll(".filter-tabs button").forEach(b => b.classList.toggle("active", b === btn));
+    loadWatchlist();
+  });
+});
+
+// ---------- Search ----------
+
 async function doSearch() {
   const q = document.getElementById("search-box").value.trim();
   const results = document.getElementById("search-results");
@@ -260,10 +523,13 @@ async function doSearch() {
           <div class="card-title">${r.title}${r.year ? ` (${r.year})` : ""}</div>
           <div class="card-meta">${r.media_type === "movie" ? "Film" : "Serie"}</div>
           <div class="row">
-            <button onclick="addItem(${r.tmdb_id}, '${r.media_type}')">+ Watchlist</button>
+            <button data-tmdb="${r.tmdb_id}" data-type="${r.media_type}" data-action="add">+ Watchlist</button>
           </div>
         </div>
       </div>`).join("");
+    results.querySelectorAll('[data-action="add"]').forEach(btn => {
+      btn.addEventListener("click", () => addItem(parseInt(btn.dataset.tmdb, 10), btn.dataset.type));
+    });
   } catch (e) {
     if (e.status === 401) { showLogin(); return; }
     results.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
@@ -277,6 +543,104 @@ async function addItem(tmdbId, mediaType) {
 
 document.getElementById("search-box").addEventListener("keydown", (e) => {
   if (e.key === "Enter") doSearch();
+});
+
+// ---------- Suggestions ----------
+
+async function loadSuggestions() {
+  const list = document.getElementById("suggestions-list");
+  const empty = document.getElementById("suggestions-empty");
+  list.innerHTML = "Lade...";
+  try {
+    const suggestions = await api("/api/suggestions");
+    empty.style.display = suggestions.length === 0 ? "block" : "none";
+    list.innerHTML = suggestions.map(s => `
+      <div class="suggestion-card" data-id="${s.id}">
+        ${s.poster_url ? `<img src="${s.poster_url}">` : ""}
+        <div class="suggestion-meta">
+          <div class="card-title">${s.title}${s.year ? ` (${s.year})` : ""}</div>
+          <div class="suggestion-from">vorgeschlagen von ${s.from_username}</div>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button data-action="accept">Hinzufuegen</button>
+          <button class="secondary" data-action="dismiss">Ablehnen</button>
+        </div>
+      </div>`).join("");
+    list.querySelectorAll(".suggestion-card").forEach(card => {
+      const id = parseInt(card.dataset.id, 10);
+      card.querySelector('[data-action="accept"]').addEventListener("click", () => acceptSuggestion(id));
+      card.querySelector('[data-action="dismiss"]').addEventListener("click", () => dismissSuggestion(id));
+    });
+  } catch (e) {
+    list.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
+  }
+}
+
+async function acceptSuggestion(id) {
+  await api(`/api/suggestions/${id}/accept`, { method: "POST" });
+  loadSuggestions();
+  refreshSuggestionBadge();
+}
+
+async function dismissSuggestion(id) {
+  await api(`/api/suggestions/${id}/dismiss`, { method: "POST" });
+  loadSuggestions();
+  refreshSuggestionBadge();
+}
+
+// ---------- Settings ----------
+
+async function loadSettings() {
+  try {
+    const known = await api("/api/providers/known");
+    const mine = await api("/api/account/providers");
+    subscribedProviders = mine.subscribed || [];
+
+    const allProviders = Array.from(new Set([...known, ...subscribedProviders]));
+    const container = document.getElementById("provider-checks");
+    container.innerHTML = allProviders.map(name => `
+      <label class="provider-check">
+        <input type="checkbox" value="${name}" ${subscribedProviders.includes(name) ? "checked" : ""} />
+        ${name}
+      </label>`).join("");
+  } catch (e) { /* ignore */ }
+
+  try {
+    const notif = await api("/api/account/notifications");
+    document.getElementById("notify-ntfy").value = notif.ntfy_topic || "";
+    document.getElementById("notify-email").value = notif.email || "";
+  } catch (e) { /* ignore */ }
+}
+
+document.getElementById("add-custom-provider").addEventListener("click", () => {
+  const input = document.getElementById("custom-provider");
+  const name = input.value.trim();
+  if (!name) return;
+  const container = document.getElementById("provider-checks");
+  if ([...container.querySelectorAll("input")].some(i => i.value === name)) { input.value = ""; return; }
+  const label = document.createElement("label");
+  label.className = "provider-check";
+  label.innerHTML = `<input type="checkbox" value="${name}" checked /> ${name}`;
+  container.appendChild(label);
+  input.value = "";
+});
+
+document.getElementById("save-providers").addEventListener("click", async () => {
+  const checked = [...document.querySelectorAll("#provider-checks input:checked")].map(i => i.value);
+  await api("/api/account/providers", { method: "PUT", body: JSON.stringify({ subscribed: checked }) });
+  subscribedProviders = checked;
+  const saved = document.getElementById("providers-saved");
+  saved.style.display = "inline";
+  setTimeout(() => (saved.style.display = "none"), 2000);
+});
+
+document.getElementById("save-notifications").addEventListener("click", async () => {
+  const ntfy_topic = document.getElementById("notify-ntfy").value.trim();
+  const email = document.getElementById("notify-email").value.trim();
+  await api("/api/account/notifications", { method: "PUT", body: JSON.stringify({ ntfy_topic, email }) });
+  const saved = document.getElementById("notifications-saved");
+  saved.style.display = "inline";
+  setTimeout(() => (saved.style.display = "none"), 2000);
 });
 </script>
 </body>

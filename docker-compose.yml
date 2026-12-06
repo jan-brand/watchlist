@@ -16,6 +16,13 @@ services:
       # watchlist item. Set to 0 to disable and rely only on the manual
       # "Neu pruefen" button.
       - REFRESH_INTERVAL_HOURS=${REFRESH_INTERVAL_HOURS:-24}
+      # Notification channels (optional, see .env.example for details).
+      - NTFY_SERVER=${NTFY_SERVER:-https://ntfy.sh}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
     volumes:
       - watchlist_data:/app/data
 

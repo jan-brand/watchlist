@@ -12,8 +12,19 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import select
 
-from . import auth, tmdb
-from .db import User, WatchlistItem, get_session, init_db
+from . import auth, notifications, tmdb
+from .db import (
+    SUGGESTION_ACCEPTED,
+    SUGGESTION_DISMISSED,
+    SUGGESTION_PENDING,
+    VALID_STATUSES,
+    Suggestion,
+    User,
+    WatchlistItem,
+    get_session,
+    init_db,
+)
+from .known_providers import KNOWN_PROVIDERS_DE
 
 logger = logging.getLogger("watchlist")
 
@@ -39,9 +50,42 @@ REFRESH_INTERVAL_HOURS = float(os.environ.get("REFRESH_INTERVAL_HOURS", "24"))
 _background_task: Optional[asyncio.Task] = None
 
 
+def _maybe_notify_new_availability(session, item: WatchlistItem, old_providers_json: Optional[str], new_providers: dict) -> None:
+    """If `new_providers` adds any provider that wasn't there before, and
+    the item's owner either has no subscription list configured (then any
+    new provider counts) or has that provider on their subscribed-services
+    list, send them a notification. No-op if the owner has no notification
+    channel configured either - notify_user() itself handles that.
+    """
+    if not item.user_id:
+        return
+
+    old_providers = json.loads(old_providers_json) if old_providers_json else None
+    newly = notifications.newly_available_providers(old_providers, new_providers)
+    if not newly:
+        return
+
+    owner = session.get(User, item.user_id)
+    if not owner:
+        return
+
+    subscribed = json.loads(owner.subscribed_providers_json) if owner.subscribed_providers_json else []
+    relevant = [p for p in newly if p in subscribed] if subscribed else newly
+    if not relevant:
+        return
+
+    year_suffix = f" ({item.year})" if item.year else ""
+    notifications.notify_user(
+        owner,
+        title=f"{item.title} ist jetzt verfuegbar!",
+        message=f"{item.title}{year_suffix} ist jetzt bei {', '.join(relevant)} verfuegbar.",
+    )
+
+
 async def _refresh_one(item_id: int) -> None:
-    """Re-check default-region availability for a single item and save it.
-    Swallows TMDb errors so one bad lookup doesn't stop the whole batch.
+    """Re-check default-region availability for a single item, save it, and
+    notify the owner if a subscribed service newly carries it. Swallows
+    TMDb errors so one bad lookup doesn't stop the whole batch.
     """
     with get_session() as session:
         item = session.get(WatchlistItem, item_id)
@@ -52,6 +96,8 @@ async def _refresh_one(item_id: int) -> None:
         except tmdb.TMDbError as e:
             logger.warning("Auto-refresh fuer '%s' (id=%s) fehlgeschlagen: %s", item.title, item.id, e)
             return
+
+        _maybe_notify_new_availability(session, item, item.providers_json, providers)
 
         item.providers_json = json.dumps(providers)
         item.providers_checked_at = datetime.utcnow()
@@ -111,9 +157,28 @@ class AddItemRequest(BaseModel):
     media_type: str  # "movie" | "tv"
 
 
+class UpdateItemRequest(BaseModel):
+    status: Optional[str] = None
+    rating: Optional[int] = None
+    notes: Optional[str] = None
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class ProvidersUpdate(BaseModel):
+    subscribed: list[str]
+
+
+class NotificationSettings(BaseModel):
+    email: Optional[str] = None
+    ntfy_topic: Optional[str] = None
+
+
+class SuggestRequest(BaseModel):
+    to_username: str
 
 
 class WatchlistItemOut(BaseModel):
@@ -127,7 +192,21 @@ class WatchlistItemOut(BaseModel):
     poster_url: Optional[str]
     providers: Optional[dict]
     providers_checked_at: Optional[str]
+    status: str
+    rating: Optional[int]
+    notes: Optional[str]
     added_at: str
+
+
+class SuggestionOut(BaseModel):
+    id: int
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: Optional[str]
+    poster_url: Optional[str]
+    from_username: str
+    created_at: str
 
 
 def _to_out(item: WatchlistItem) -> WatchlistItemOut:
@@ -142,6 +221,9 @@ def _to_out(item: WatchlistItem) -> WatchlistItemOut:
         poster_url=item.poster_url,
         providers=json.loads(item.providers_json) if item.providers_json else None,
         providers_checked_at=item.providers_checked_at.isoformat() if item.providers_checked_at else None,
+        status=item.status or "geplant",
+        rating=item.rating,
+        notes=item.notes,
         added_at=item.added_at.isoformat(),
     )
 
@@ -275,6 +357,34 @@ async def add_to_watchlist(
         return _to_out(item)
 
 
+@app.patch("/api/watchlist/{item_id}")
+def update_watchlist_item(
+    item_id: int, req: UpdateItemRequest, current_user: User = Depends(auth.get_current_user)
+) -> WatchlistItemOut:
+    """Partial update for status/rating/notes. Only fields actually present
+    in the request body are touched (so e.g. setting a rating doesn't
+    require re-sending the current status).
+    """
+    updates = req.model_dump(exclude_unset=True)
+
+    if "status" in updates and updates["status"] not in VALID_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"status muss einer von {sorted(VALID_STATUSES)} sein.",
+        )
+    if "rating" in updates and updates["rating"] is not None and not (1 <= updates["rating"] <= 5):
+        raise HTTPException(status_code=400, detail="rating muss zwischen 1 und 5 liegen (oder null).")
+
+    with get_session() as session:
+        item = _get_own_item_or_404(session, item_id, current_user)
+        for field, value in updates.items():
+            setattr(item, field, value)
+        session.add(item)
+        session.commit()
+        session.refresh(item)
+        return _to_out(item)
+
+
 @app.delete("/api/watchlist/{item_id}")
 def delete_from_watchlist(item_id: int, current_user: User = Depends(auth.get_current_user)):
     with get_session() as session:
@@ -296,6 +406,8 @@ async def refresh_providers(
             providers = await tmdb.get_watch_providers(item.media_type, item.tmdb_id)
         except tmdb.TMDbError as e:
             raise HTTPException(status_code=500, detail=str(e))
+
+        _maybe_notify_new_availability(session, item, item.providers_json, providers)
 
         item.providers_json = json.dumps(providers)
         item.providers_checked_at = datetime.utcnow()
@@ -323,6 +435,194 @@ async def providers_for_region(
         return await tmdb.get_watch_providers(item.media_type, item.tmdb_id, region=region.upper())
     except tmdb.TMDbError as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ---------- Account settings: subscribed streaming services ----------
+
+
+@app.get("/api/providers/known")
+def list_known_providers():
+    return KNOWN_PROVIDERS_DE
+
+
+@app.get("/api/account/providers")
+def get_subscribed_providers(current_user: User = Depends(auth.get_current_user)):
+    subscribed = (
+        json.loads(current_user.subscribed_providers_json) if current_user.subscribed_providers_json else []
+    )
+    return {"subscribed": subscribed}
+
+
+@app.put("/api/account/providers")
+def set_subscribed_providers(req: ProvidersUpdate, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        user.subscribed_providers_json = json.dumps(sorted(set(req.subscribed)))
+        session.add(user)
+        session.commit()
+    return {"ok": True}
+
+
+# ---------- Account settings: notifications ----------
+
+
+@app.get("/api/account/notifications")
+def get_notification_settings(current_user: User = Depends(auth.get_current_user)):
+    return {"email": current_user.notify_email, "ntfy_topic": current_user.notify_ntfy_topic}
+
+
+@app.put("/api/account/notifications")
+def set_notification_settings(req: NotificationSettings, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        user = session.get(User, current_user.id)
+        user.notify_email = (req.email or "").strip() or None
+        user.notify_ntfy_topic = (req.ntfy_topic or "").strip() or None
+        session.add(user)
+        session.commit()
+    return {"ok": True}
+
+
+# ---------- Suggestions between accounts ----------
+
+
+@app.get("/api/users")
+def list_other_users(current_user: User = Depends(auth.get_current_user)):
+    """Other accounts on this server, for the "suggest to..." picker. Just
+    usernames - nothing else about another account is exposed here.
+    """
+    with get_session() as session:
+        users = session.exec(select(User).where(User.id != current_user.id)).all()
+    return [{"username": u.username} for u in users]
+
+
+@app.post("/api/watchlist/{item_id}/suggest")
+def suggest_to_user(
+    item_id: int, req: SuggestRequest, current_user: User = Depends(auth.get_current_user)
+):
+    with get_session() as session:
+        item = _get_own_item_or_404(session, item_id, current_user)
+
+        target = session.exec(select(User).where(User.username == req.to_username)).first()
+        if not target:
+            raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
+        if target.id == current_user.id:
+            raise HTTPException(status_code=400, detail="Kann nicht an das eigene Konto vorgeschlagen werden.")
+
+        existing = session.exec(
+            select(Suggestion).where(
+                Suggestion.to_user_id == target.id,
+                Suggestion.tmdb_id == item.tmdb_id,
+                Suggestion.media_type == item.media_type,
+                Suggestion.status == SUGGESTION_PENDING,
+            )
+        ).first()
+        if existing:
+            return {"ok": True, "already_suggested": True}
+
+        suggestion = Suggestion(
+            tmdb_id=item.tmdb_id,
+            media_type=item.media_type,
+            title=item.title,
+            year=item.year,
+            poster_url=item.poster_url,
+            from_user_id=current_user.id,
+            to_user_id=target.id,
+        )
+        session.add(suggestion)
+        session.commit()
+    return {"ok": True}
+
+
+@app.get("/api/suggestions")
+def list_suggestions(current_user: User = Depends(auth.get_current_user)) -> list[SuggestionOut]:
+    with get_session() as session:
+        rows = session.exec(
+            select(Suggestion)
+            .where(Suggestion.to_user_id == current_user.id, Suggestion.status == SUGGESTION_PENDING)
+            .order_by(Suggestion.created_at.desc())
+        ).all()
+        out = []
+        for s in rows:
+            sender = session.get(User, s.from_user_id)
+            out.append(
+                SuggestionOut(
+                    id=s.id,
+                    tmdb_id=s.tmdb_id,
+                    media_type=s.media_type,
+                    title=s.title,
+                    year=s.year,
+                    poster_url=s.poster_url,
+                    from_username=sender.username if sender else "?",
+                    created_at=s.created_at.isoformat(),
+                )
+            )
+        return out
+
+
+@app.post("/api/suggestions/{suggestion_id}/accept")
+async def accept_suggestion(
+    suggestion_id: int, current_user: User = Depends(auth.get_current_user)
+) -> WatchlistItemOut:
+    with get_session() as session:
+        suggestion = session.get(Suggestion, suggestion_id)
+        if not suggestion or suggestion.to_user_id != current_user.id or suggestion.status != SUGGESTION_PENDING:
+            raise HTTPException(status_code=404, detail="Vorschlag nicht gefunden.")
+
+        existing = session.exec(
+            select(WatchlistItem).where(
+                WatchlistItem.user_id == current_user.id,
+                WatchlistItem.tmdb_id == suggestion.tmdb_id,
+                WatchlistItem.media_type == suggestion.media_type,
+            )
+        ).first()
+        if existing:
+            suggestion.status = SUGGESTION_ACCEPTED
+            session.add(suggestion)
+            session.commit()
+            return _to_out(existing)
+
+        try:
+            details = await tmdb.get_details(suggestion.media_type, suggestion.tmdb_id)
+        except tmdb.TMDbError:
+            # Fall back to the snapshot taken when the suggestion was made,
+            # rather than failing the whole accept just because TMDb is
+            # briefly unreachable.
+            details = {
+                "tmdb_id": suggestion.tmdb_id,
+                "media_type": suggestion.media_type,
+                "title": suggestion.title,
+                "original_title": None,
+                "year": suggestion.year,
+                "overview": None,
+                "poster_url": suggestion.poster_url,
+            }
+
+        item = WatchlistItem(user_id=current_user.id, **details)
+        try:
+            providers = await tmdb.get_watch_providers(suggestion.media_type, suggestion.tmdb_id)
+            item.providers_json = json.dumps(providers)
+            item.providers_checked_at = datetime.utcnow()
+        except tmdb.TMDbError:
+            pass
+
+        session.add(item)
+        suggestion.status = SUGGESTION_ACCEPTED
+        session.add(suggestion)
+        session.commit()
+        session.refresh(item)
+        return _to_out(item)
+
+
+@app.post("/api/suggestions/{suggestion_id}/dismiss")
+def dismiss_suggestion(suggestion_id: int, current_user: User = Depends(auth.get_current_user)):
+    with get_session() as session:
+        suggestion = session.get(Suggestion, suggestion_id)
+        if not suggestion or suggestion.to_user_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Vorschlag nicht gefunden.")
+        suggestion.status = SUGGESTION_DISMISSED
+        session.add(suggestion)
+        session.commit()
+    return {"ok": True}
 
 
 # ---------- Simple health check (no auth, useful for the VM's reverse proxy) ----------

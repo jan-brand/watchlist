@@ -69,6 +69,11 @@ In der `.env` ausfuellen:
   Apache/HTTPS deployt wird)
 - `TMDB_REGION` kann auf `DE` stehen bleiben
 - `REFRESH_INTERVAL_HOURS` kann auf `24` stehen bleiben
+- `NTFY_SERVER`, `SMTP_*` sind optional und nur noetig, wenn Konten
+  Push-/E-Mail-Benachrichtigungen bei neuer Streaming-Verfuegbarkeit nutzen
+  sollen (jedes Konto schaltet das selbst in der Web-UI unter
+  "Einstellungen" an/aus) - leer lassen ist voellig in Ordnung, dann bleibt
+  die Funktion fuer alle Konten einfach ungenutzt.
 
 Benutzerkonten (Benutzername/Passwort) gehoeren **nicht** in die `.env` -
 die legst du in Schritt 6 per CLI an.

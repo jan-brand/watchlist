@@ -14,6 +14,15 @@ DB_FILE_PATH = "./data/watchlist.db"
 # single-instance, low-concurrency home service.
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 
+STATUS_PLANNED = "geplant"
+STATUS_WATCHING = "schaue"
+STATUS_DONE = "fertig"
+VALID_STATUSES = {STATUS_PLANNED, STATUS_WATCHING, STATUS_DONE}
+
+SUGGESTION_PENDING = "pending"
+SUGGESTION_ACCEPTED = "accepted"
+SUGGESTION_DISMISSED = "dismissed"
+
 
 class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -21,14 +30,24 @@ class User(SQLModel, table=True):
     password_hash: str
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
+    # JSON-encoded list of provider names (as TMDb/JustWatch spells them,
+    # e.g. "Netflix", "Amazon Prime Video") this account is subscribed to.
+    # Used to highlight "you already have this" in badges and to filter
+    # which new-availability notifications actually get sent.
+    subscribed_providers_json: Optional[str] = None
+
+    # Notification targets - either/both can be set. Empty/None disables
+    # that channel for this account.
+    notify_email: Optional[str] = None
+    notify_ntfy_topic: Optional[str] = None
+
 
 class WatchlistItem(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
     # Nullable (not a hard FK constraint at the SQLite level) so that a
-    # pre-multi-account database can be migrated in place (see
-    # _migrate_add_user_id_column below) without crashing on old rows that
-    # have no owner yet.
+    # pre-multi-account database can be migrated in place without crashing
+    # on old rows that have no owner yet.
     user_id: Optional[int] = Field(default=None, foreign_key="user.id", index=True)
 
     tmdb_id: int = Field(index=True)
@@ -44,43 +63,95 @@ class WatchlistItem(SQLModel, table=True):
     providers_json: Optional[str] = None
     providers_checked_at: Optional[datetime] = None
 
+    # "geplant" | "schaue" | "fertig" - see VALID_STATUSES. Stored as plain
+    # text rather than a DB-level enum so SQLite ALTER TABLE migration stays
+    # simple; validated in the API layer instead.
+    status: str = Field(default=STATUS_PLANNED)
+    rating: Optional[int] = None  # 1-5, or None if not rated yet
+    notes: Optional[str] = None
+
     added_at: datetime = Field(default_factory=datetime.utcnow)
 
 
-def _migrate_add_user_id_column() -> None:
-    """One-off migration for databases created before multi-account support
-    existed: back then `watchlistitem` had no `user_id` column at all, which
-    would make every query against the new model crash. If such a table is
-    found, add the column (existing rows get user_id=NULL, i.e. they become
-    invisible to every account - this is a prototype, not a data-preserving
-    migration path for that old single-user data).
+class Suggestion(SQLModel, table=True):
+    """A title one account recommends to another. Deliberately a separate,
+    lightweight table rather than reusing WatchlistItem: a suggestion isn't
+    on anyone's watchlist yet, and accepting one creates an independent
+    WatchlistItem row for the recipient (so the sender removing their own
+    item later doesn't affect the recipient's copy).
+    """
 
-    Uses the stdlib sqlite3 module directly rather than the SQLModel engine,
-    since this needs to run once, before any SQLModel session/engine usage,
-    and a plain ALTER TABLE is simplest done directly against the file.
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tmdb_id: int
+    media_type: str
+    title: str
+    year: Optional[str] = None
+    poster_url: Optional[str] = None
+
+    from_user_id: int = Field(foreign_key="user.id", index=True)
+    to_user_id: int = Field(foreign_key="user.id", index=True)
+
+    status: str = Field(default=SUGGESTION_PENDING)  # pending | accepted | dismissed
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict) -> None:
+    """Add any of `columns` (name -> SQLite type clause) that don't already
+    exist on `table`, if the table itself exists. Lets older databases pick
+    up new fields in place instead of requiring a fresh database on every
+    schema change.
+    """
+    table_exists = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone()
+    if not table_exists:
+        return  # table doesn't exist yet - create_all() will build it with the full schema directly
+
+    existing = [row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+    for name, sql_type in columns.items():
+        if name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+    conn.commit()
+
+
+def _run_migrations() -> None:
+    """Bring an existing database file up to the current schema. No-op for
+    a brand-new install (create_all() below builds the full schema in one
+    go in that case).
     """
     if not os.path.exists(DB_FILE_PATH):
-        return  # fresh install - create_all() below builds the right schema directly
+        return
 
     conn = sqlite3.connect(DB_FILE_PATH)
     try:
-        table_exists = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='watchlistitem'"
-        ).fetchone()
-        if not table_exists:
-            return
-
-        columns = [row[1] for row in conn.execute("PRAGMA table_info(watchlistitem)").fetchall()]
-        if "user_id" not in columns:
-            conn.execute("ALTER TABLE watchlistitem ADD COLUMN user_id INTEGER")
-            conn.commit()
+        _ensure_columns(
+            conn,
+            "watchlistitem",
+            {
+                "user_id": "INTEGER",
+                "status": f"TEXT DEFAULT '{STATUS_PLANNED}'",
+                "rating": "INTEGER",
+                "notes": "TEXT",
+            },
+        )
+        _ensure_columns(
+            conn,
+            "user",
+            {
+                "subscribed_providers_json": "TEXT",
+                "notify_email": "TEXT",
+                "notify_ntfy_topic": "TEXT",
+            },
+        )
+        # No migration needed for "suggestion": it's new, create_all() below
+        # creates it from scratch if missing.
     finally:
         conn.close()
 
 
 def init_db() -> None:
     os.makedirs("./data", exist_ok=True)
-    _migrate_add_user_id_column()
+    _run_migrations()
     SQLModel.metadata.create_all(engine)
 
 

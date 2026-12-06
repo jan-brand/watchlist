@@ -50,6 +50,31 @@ Watchlist-Eintrag hat zusaetzlich ein Feld "Region pruefen", mit dem du
 USA umgestellt hast und wissen willst, ob der Titel dort verfuegbar ist). Das
 passiert nur auf Knopfdruck, nie automatisch.
 
+### Weitere Features (Web-UI)
+
+Diese Funktionen gibt es nur in der Web-UI, nicht in der Firefox-Erweiterung
+(die bleibt bewusst auf Suche + Hinzufuegen beschraenkt):
+
+- **Status pro Eintrag**: Geplant / Am Schauen / Fertig, mit Filter-Tabs ueber
+  der Watchlist.
+- **Bewertung & Notizen**: 5-Sterne-Bewertung und ein freies Notizfeld pro
+  Eintrag.
+- **Abonnierte Streaming-Dienste** (Einstellungen-Tab): welche Dienste man
+  selbst hat, wird fuer Badge-Hervorhebung ("habe ich schon") und zur
+  Filterung von Benachrichtigungen genutzt.
+- **Benachrichtigungen bei neuer Verfuegbarkeit**: wenn die automatische
+  Hintergrund-Pruefung (oder ein manuelles "Neu pruefen") feststellt, dass ein
+  Titel neu bei einem abonnierten Dienst verfuegbar ist, bekommt das
+  jeweilige Konto eine Push-Benachrichtigung (ueber [ntfy](https://ntfy.sh),
+  kostenlos, App fuer Android/iOS/Desktop) und/oder eine E-Mail - beide
+  Kanaele werden pro Konto in den Einstellungen konfiguriert und sind
+  optional. Ohne hinterlegte Abo-Liste wird bei jedem neu erkannten Anbieter
+  benachrichtigt.
+- **Vorschlaege zwischen Konten**: ein Eintrag kann an ein anderes Konto auf
+  demselben Server "vorgeschlagen" werden; das Zielkonto sieht den Vorschlag
+  im Tab "Vorschlaege" und kann ihn mit einem Klick in die eigene Watchlist
+  uebernehmen oder ablehnen.
+
 ## Schritt 1: TMDb-API-Key besorgen (kostenlos)
 
 1. Account anlegen auf https://www.themoviedb.org/signup
@@ -203,6 +228,15 @@ Session-Cookie - beide kommen aus `/api/login`.
 | DELETE | `/api/watchlist/{id}` | Eigenen Eintrag entfernen |
 | POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen (nur eigene Eintraege) |
 | GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer anderen Region (nur eigene Eintraege) |
+| PATCH | `/api/watchlist/{id}` | `{status?, rating?, notes?}` teilweise aktualisieren (nur eigene Eintraege) |
+| GET | `/api/providers/known` | Liste bekannter DE-Streaming-Dienste (fuer die Abo-Auswahl) |
+| GET/PUT | `/api/account/providers` | eigene abonnierte Dienste lesen/setzen (`{subscribed: [...]}`) |
+| GET/PUT | `/api/account/notifications` | eigene Benachrichtigungs-Kanaele lesen/setzen (`{email?, ntfy_topic?}`) |
+| GET | `/api/users` | andere Konten auf diesem Server (nur Benutzername, fuer "Vorschlagen") |
+| POST | `/api/watchlist/{id}/suggest` | `{to_username}` eigenen Eintrag einem anderen Konto vorschlagen |
+| GET | `/api/suggestions` | offene, an mich gerichtete Vorschlaege |
+| POST | `/api/suggestions/{id}/accept` | Vorschlag annehmen -> landet in eigener Watchlist |
+| POST | `/api/suggestions/{id}/dismiss` | Vorschlag ablehnen |
 
 Interaktive API-Doku (Swagger): `https://watchlist.services.jan-brand.space/docs`
 
@@ -221,8 +255,10 @@ Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
   alle Konten aus (Web-UI und Erweiterung) - einfach neu einloggen, es gehen
   keine Watchlist-Daten verloren.
 - **Keine Passwort-Reset-Funktion**: nur per CLI (`set-password`) aenderbar,
-  es gibt keine "Passwort vergessen"-Mail (der Service verschickt generell
-  keine E-Mails).
+  es gibt keine "Passwort vergessen"-Mail.
+- **Benachrichtigungen sind best-effort**: schlaegt der Versand fehl (z.B.
+  SMTP nicht konfiguriert, ntfy.sh nicht erreichbar), wird das nur geloggt -
+  der Hintergrund-Refresh bricht dadurch nie ab.
 - **TMDb-Daten sind nicht immer 100% exakt** (JustWatch-Datenbasis, kann bei
   neuen Titeln verzoegert oder luecenhaft sein).
 - **SQLite** reicht fuer eine private Watchlist locker aus, ist aber nicht
