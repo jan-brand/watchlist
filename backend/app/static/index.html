@@ -1466,14 +1466,34 @@ async function toggleSimilar(id, card, btn) {
   }
 }
 
+// Behaelt die Scroll-Position bei einer Karten-Aktion bei (Status, Bewertung,
+// Refresh): loadWatchlist() wuerde die Liste kurz auf "Lade..." zusammen-
+// schrumpfen lassen und danach komplett neu vom Server holen - das lässt den
+// Browser zwischenzeitlich hochspringen, weil die Seite kurz viel kuerzer
+// ist. Stattdessen wird nur der betroffene Eintrag lokal aktualisiert (die
+// API gibt ihn vollstaendig zurueck) und die Liste direkt neu gerendert.
+function updateLocalItem(updated) {
+  const idx = allItems.findIndex(i => i.id === updated.id);
+  if (idx !== -1) allItems[idx] = updated;
+}
+
+function rerenderPreservingScroll() {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  renderWatchlist();
+  window.scrollTo(scrollX, scrollY);
+}
+
 async function setStatus(id, status) {
-  await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
-  loadWatchlist();
+  const updated = await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+  updateLocalItem(updated);
+  rerenderPreservingScroll();
 }
 
 async function setRating(id, rating) {
-  await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ rating }) });
-  loadWatchlist();
+  const updated = await api(`/api/watchlist/${id}`, { method: "PATCH", body: JSON.stringify({ rating }) });
+  updateLocalItem(updated);
+  rerenderPreservingScroll();
 }
 
 async function saveNotes(id, notes) {
@@ -1517,8 +1537,9 @@ async function checkCommonRegions(id, card, btn) {
 }
 
 async function refreshItem(id) {
-  await api(`/api/watchlist/${id}/refresh`, { method: "POST" });
-  loadWatchlist();
+  const updated = await api(`/api/watchlist/${id}/refresh`, { method: "POST" });
+  updateLocalItem(updated);
+  rerenderPreservingScroll();
 }
 
 async function removeItem(id) {
