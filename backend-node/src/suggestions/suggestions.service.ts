@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { Suggestion, SUGGESTION_ACCEPTED, SUGGESTION_DISMISSED, SUGGESTION_PENDING } from '../entities/suggestion.entity.js';
 import { User } from '../entities/user.entity.js';
 import { WatchlistService, type WatchlistItemOut } from '../watchlist/watchlist.service.js';
-import { TmdbService, TMDbError } from '../tmdb/tmdb.service.js';
+import { TmdbService, TMDbError, type WatchProviders } from '../tmdb/tmdb.service.js';
 
 export interface SuggestionOut {
   id: number;
@@ -15,6 +15,7 @@ export interface SuggestionOut {
   poster_url: string | null;
   from_username: string;
   created_at: string;
+  providers: WatchProviders | null;
 }
 
 @Injectable()
@@ -70,6 +71,20 @@ export class SuggestionsService {
     const senders = await this.users.find();
     const usernameById = new Map(senders.map((u) => [u.id, u.username]));
 
+    // Live abfragen statt zu cachen: ein Vorschlag ist per Definition kurz-
+    // lebig (wird angenommen/abgelehnt, nicht dauerhaft gelistet), da lohnt
+    // sich kein eigener providersJson-Snapshot wie bei WatchlistItem.
+    const providersById = new Map<number, WatchProviders | null>();
+    await Promise.all(
+      rows.map(async (s) => {
+        try {
+          providersById.set(s.id, await this.tmdb.getWatchProviders(s.mediaType, s.tmdbId));
+        } catch {
+          providersById.set(s.id, null);
+        }
+      }),
+    );
+
     return rows.map((s) => ({
       id: s.id,
       tmdb_id: s.tmdbId,
@@ -79,6 +94,7 @@ export class SuggestionsService {
       poster_url: s.posterUrl,
       from_username: usernameById.get(s.fromUserId) ?? '?',
       created_at: s.createdAt.toISOString(),
+      providers: providersById.get(s.id) ?? null,
     }));
   }
 

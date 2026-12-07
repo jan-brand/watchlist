@@ -107,6 +107,7 @@ export interface Suggestion {
   poster_url: string | null;
   from_username: string;
   created_at: string;
+  providers: WatchProviders | null;
 }
 
 export const api = {

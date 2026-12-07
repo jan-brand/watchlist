@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, type Suggestion } from '../api';
+import { ProviderBadges } from './ProviderBadges';
 
 export function SuggestionsInbox({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [subscribedProviders, setSubscribedProviders] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -18,6 +20,7 @@ export function SuggestionsInbox({ onCountChange }: { onCountChange?: (count: nu
 
   useEffect(() => {
     load();
+    api.getSubscribedProviders().then((s) => setSubscribedProviders(s.subscribed)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,6 +78,12 @@ export function SuggestionsInbox({ onCountChange }: { onCountChange?: (count: nu
               <div className="meta">
                 <span>von {s.from_username}</span>
               </div>
+              <ProviderBadges
+                providers={s.providers}
+                title={s.title}
+                year={s.year}
+                subscribedProviders={subscribedProviders}
+              />
               <div className="detail-actions">
                 <button type="button" disabled={busyId === s.id} onClick={() => void accept(s.id)}>
                   Zur Watchlist hinzufuegen

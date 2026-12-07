@@ -1,3 +1,17 @@
+import type { WatchProviders } from './api';
+
+export function subscriptionProviderNames(p: WatchProviders | null): string[] {
+  if (!p) return [];
+  const names = [...(p.flatrate ?? []), ...(p.free ?? []), ...(p.ads ?? [])].map((x) => x.name);
+  return [...new Set(names)];
+}
+
+export function purchaseProviderNames(p: WatchProviders | null): string[] {
+  if (!p) return [];
+  const names = [...(p.rent ?? []), ...(p.buy ?? [])].map((x) => x.name);
+  return [...new Set(names)];
+}
+
 // Verlinkt einen Anbieter-Badge direkt zur Such-/Titelseite des jeweiligen
 // Streaming-Diensts (portiert aus der alten statischen App). Teilstring-
 // Abgleich, weil TMDb Anbieternamen oft mit Zusatz liefert (z.B. "HBO Max

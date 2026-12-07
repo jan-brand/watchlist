@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { api, type CommonRegionProviders, type SearchResult, type Status, type WatchProviders, type WatchlistItem } from '../api';
 import { StarRating } from './StarRating';
-import { providerSearchUrl, googleSearchUrl } from '../providerLinks';
-
-const MAX_VISIBLE_PROVIDERS = 4;
+import { ProviderBadges } from './ProviderBadges';
+import { googleSearchUrl } from '../providerLinks';
 
 const STATUSES: Status[] = ['geplant', 'schaue', 'fertig'];
 const STATUS_LABEL: Record<Status, string> = {
@@ -11,18 +10,6 @@ const STATUS_LABEL: Record<Status, string> = {
   schaue: 'Schaue',
   fertig: 'Fertig',
 };
-
-function subscriptionProviderNames(p: WatchProviders | null): string[] {
-  if (!p) return [];
-  const names = [...(p.flatrate ?? []), ...(p.free ?? []), ...(p.ads ?? [])].map((x) => x.name);
-  return [...new Set(names)];
-}
-
-function purchaseProviderNames(p: WatchProviders | null): string[] {
-  if (!p) return [];
-  const names = [...(p.rent ?? []), ...(p.buy ?? [])].map((x) => x.name);
-  return [...new Set(names)];
-}
 
 function releaseHint(item: WatchlistItem): string | null {
   if (!item.release_date) return null;
@@ -62,7 +49,6 @@ export function ItemCard({
   const [regionResults, setRegionResults] = useState<CommonRegionProviders[] | null>(null);
   const [regionCode, setRegionCode] = useState('');
   const [singleRegionResult, setSingleRegionResult] = useState<WatchProviders | null>(null);
-  const [showAllProviders, setShowAllProviders] = useState(false);
   const [suggestTarget, setSuggestTarget] = useState(otherUsers[0] ?? '');
   const [suggestStatus, setSuggestStatus] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -177,19 +163,7 @@ export function ItemCard({
     }
   }
 
-  const subscriptionNames = subscriptionProviderNames(item.providers);
-  const purchaseNames = purchaseProviderNames(item.providers);
   const upcoming = releaseHint(item);
-
-  // Alle Dienste, bei denen der Titel ueberhaupt verfuegbar ist (Abo oder
-  // Kauf/Leihe). Wenn der Nutzer bei mindestens einem davon abonniert ist,
-  // nur die zeigen - sonst (kein eigenes Abo deckt ihn ab) alle zeigen,
-  // damit trotzdem ersichtlich ist, wo man ihn bekommen koennte.
-  const availableNames = [...new Set([...subscriptionNames, ...purchaseNames])];
-  const subscribedHere = availableNames.filter((name) => subscribedProviders.includes(name));
-  const providerNamesToShow = subscribedHere.length > 0 ? subscribedHere : availableNames;
-  const visibleProviderNames = showAllProviders ? providerNamesToShow : providerNamesToShow.slice(0, MAX_VISIBLE_PROVIDERS);
-  const hiddenProviderCount = providerNamesToShow.length - visibleProviderNames.length;
 
   return (
     <div className="card">
@@ -226,36 +200,12 @@ export function ItemCard({
         </div>
         {upcoming && <div className="release-hint">{upcoming}</div>}
 
-        <div className="provider-badges">
-          {availableNames.length === 0 && (
-            <span className="badge none">Nicht verfuegbar</span>
-          )}
-          {availableNames.length > 0 && subscribedHere.length === 0 && (
-            <span className="badge none">Kein eigenes Abo deckt ihn ab</span>
-          )}
-          {visibleProviderNames.map((name) => (
-            <a
-              key={name}
-              className={`badge ${subscribedProviders.includes(name) ? 'subscribed' : 'flatrate'}`}
-              href={providerSearchUrl(name, item.title, item.year)}
-              target="_blank"
-              rel="noopener"
-              title={`${name} oeffnen und nach "${item.title}" suchen`}
-            >
-              {name}
-            </a>
-          ))}
-          {hiddenProviderCount > 0 && (
-            <button type="button" className="badge more" onClick={() => setShowAllProviders(true)}>
-              +{hiddenProviderCount} weitere
-            </button>
-          )}
-          {showAllProviders && providerNamesToShow.length > MAX_VISIBLE_PROVIDERS && (
-            <button type="button" className="badge more" onClick={() => setShowAllProviders(false)}>
-              weniger anzeigen
-            </button>
-          )}
-        </div>
+        <ProviderBadges
+          providers={item.providers}
+          title={item.title}
+          year={item.year}
+          subscribedProviders={subscribedProviders}
+        />
 
         <div className="status-row">
           {STATUSES.map((s) => (
