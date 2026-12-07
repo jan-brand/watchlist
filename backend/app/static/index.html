@@ -80,7 +80,10 @@
   .card-poster {
     position: relative; overflow: hidden; flex-shrink: 0; align-self: flex-start;
     width: 150px; aspect-ratio: 2 / 3;
-    border-radius: var(--mq-radius-lg) 0 0 var(--mq-radius-lg);
+    /* Nur oben links gerundet - unten links grenzt seit dem Footer
+       (card-footer) nicht mehr an die Kartenkante, sondern an den
+       Inhalt darunter, eine Rundung dort sah daher unpassend aus. */
+    border-radius: var(--mq-radius-lg) 0 0 0;
   }
   @media (max-width: 420px) {
     .card-poster { width: 120px; }
