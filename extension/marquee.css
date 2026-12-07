@@ -1,146 +1,101 @@
 /* Marquee - das Design System der Watchlist-App.
  *
- * Tokens (Farben, Abstand, Radius, Bewegung) plus die Basis-Zustaende, die
- * vorher komplett gefehlt haben: Focus-Ring, Hover-/Active-Feedback,
- * konsistente Transitions. Wird von der Web-UI (index.html, public.html)
- * und der Firefox-Erweiterung (popup.html, options.html) eingebunden -
- * aenderungen hier wirken auf alle vier Oberflaechen gleichzeitig.
+ * Spiegelt 1:1 die Tokens aus frontend-react/src/App.css (Papier-Hintergrund,
+ * Serife fuer Ueberschriften/Fliesstext, Mono fuer Labels/Buttons/Meta,
+ * flache 4px-Buttons mit duennem Rahmen statt gefuellter Pillen). Wird von
+ * der Browser-Erweiterung (popup.html, options.html) eingebunden, damit sie
+ * nicht mehr wie eine eigenstaendige App mit eigener Optik wirkt, sondern
+ * wie ein kleines Fenster der gleichen Anwendung.
  *
- * Seiten-eigene Variablen (--bg, --card, --accent, --text, --muted) bleiben
- * als Alias auf die --mq-*-Tokens bestehen, damit bestehendes CSS nicht
- * ueberall einzeln angefasst werden musste - neue Styles sollten direkt
- * --mq-* verwenden.
+ * Aenderungen an den Werten bitte parallel in App.css nachziehen (oder
+ * umgekehrt) - es gibt bewusst keine Build-Verknuepfung zwischen beiden.
  */
 
 :root {
-  /* ---- Farben ---- */
-  --mq-bg: #0f1115;
-  --mq-card: #1a1d24;
-  --mq-sunken: #0b0d11;
-  --mq-border: #2a2e37;
+  --paper: #F4F2ED;
+  --card-bg: #FFFEFC;
+  --ink: #1A1812;
+  --accent: #A3281F;
+  --line: #B9B4A8;
+  --muted: #6B6758;
+  --placeholder-bg: #E0DCD1;
+  --saved: #4a7a4a;
+  --on-ink: #F4F2ED;
 
-  --mq-text: #e8eaed;
-  --mq-muted: #9aa0a6;
-
-  --mq-accent: #6ea8fe;
-  --mq-accent-hover: #8fbcff;
-  --mq-accent-active: #5b93e0;
-  --mq-on-accent: #0f1115;
-
-  --mq-success-bg: #1e4620;
-  --mq-success-text: #8fd98f;
-  --mq-danger-bg: #442222;
-  --mq-danger-text: #f5a0a0;
-  --mq-danger-fill: #c0392b;
-  --mq-warning-bg: #453a10;
-  --mq-warning-text: #f5c518;
-  --mq-info-bg: #2e2a40;
-  --mq-info-text: #c7b8f5;
-
-  /* ---- Abstand (4px-Basis) ---- */
-  --mq-space-xs: 0.25rem;
-  --mq-space-sm: 0.5rem;
-  --mq-space-md: 0.75rem;
-  --mq-space-lg: 1rem;
-  --mq-space-xl: 1.5rem;
-  --mq-space-xxl: 2rem;
-
-  /* ---- Radius ---- */
-  --mq-radius-sm: 6px;
-  --mq-radius-md: 8px;
-  --mq-radius-lg: 12px;
-  --mq-radius-pill: 999px;
-
-  /* ---- Bewegung ---- */
-  --mq-dur-fast: 120ms;
-  --mq-dur-base: 180ms;
-  --mq-ease: ease;
-
-  /* ---- Focus ---- */
-  --mq-focus-ring: 0 0 0 3px rgba(110, 168, 254, 0.35);
-
-  /* ---- Elevation ---- */
-  --mq-shadow-card-hover: 0 8px 20px rgba(0, 0, 0, 0.35);
-  --mq-shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.45);
-
-  /* ---- Kompatibilitaets-Alias fuer bestehendes Seiten-CSS ---- */
-  --bg: var(--mq-bg);
-  --card: var(--mq-card);
-  --accent: var(--mq-accent);
-  --text: var(--mq-text);
-  --muted: var(--mq-muted);
+  --mq-radius: 4px;
+  --mq-dur: 150ms;
+  --mq-focus-ring: 0 0 0 3px rgba(163, 40, 31, 0.25);
 }
 
-/* ---- Globale interaktive Zustaende ---- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1C1915;
+    --card-bg: #262220;
+    --ink: #EDE8DD;
+    --accent: #E08A7D;
+    --line: #4A443C;
+    --muted: #9C9486;
+    --placeholder-bg: #332E29;
+    --saved: #7FBF7F;
+    --on-ink: #1C1915;
+  }
+}
 
-/* Vorher: kein einziges Element im Code hatte einen sichtbaren Fokus-Indikator -
- * fuer Tastaturnutzung unbrauchbar. Jetzt ueberall ein konsistenter Glow. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'Source Serif 4', Georgia, serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+h1, h2 { font-weight: 700; margin: 0; }
+
+button, input, select, textarea {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+input, textarea, select {
+  background: var(--card-bg);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--mq-radius);
+}
+
+a { color: var(--accent); }
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: var(--mq-radius);
+  background: transparent;
+  color: var(--ink);
+  transition: background-color var(--mq-dur) ease, border-color var(--mq-dur) ease, color var(--mq-dur) ease, opacity var(--mq-dur) ease;
+}
+button:hover:not(:disabled) { border-color: var(--ink); background: var(--placeholder-bg); }
+button:active:not(:disabled) { background: var(--line); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* Primaeraktion (Einloggen, Suchen, Speichern): dunkel gefuellt, wie
+   .search-row button / .login-screen button in der Web-App. */
+button.primary {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) { background: var(--ink); filter: brightness(1.1); }
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible,
-[tabindex]:focus-visible {
+textarea:focus-visible {
   outline: none;
   box-shadow: var(--mq-focus-ring);
 }
 
-button,
-input,
-select,
-textarea,
-a {
-  transition:
-    background-color var(--mq-dur-base) var(--mq-ease),
-    color var(--mq-dur-base) var(--mq-ease),
-    border-color var(--mq-dur-base) var(--mq-ease),
-    box-shadow var(--mq-dur-base) var(--mq-ease),
-    filter var(--mq-dur-fast) var(--mq-ease),
-    opacity var(--mq-dur-base) var(--mq-ease);
-}
-
-button {
-  cursor: pointer;
-}
-button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-button:active:not(:disabled) {
-  filter: brightness(0.94);
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-  filter: none;
-}
-
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  border-color: var(--mq-accent);
-}
-
-/* ---- Geteilte Komponenten-Bausteine ----
- * Bisher hatte jede Seite ihre eigene, fast identische Kopie eines
- * "kleines graues Grossbuchstaben-Label ueber einer Eingabe/Gruppe"-Stils
- * (.popover-label, .section-label, .episode-stepper-label, ...) - optisch
- * gleich gemeint, aber mit leicht unterschiedlichen Werten einzeln
- * gepflegt. Ab jetzt eine einzige Quelle: .mq-label. Seiten-Klassen
- * bleiben als Alias bestehen (kein Breaking Change), nutzen aber intern
- * dieselbe Definition. */
-.mq-label {
-  font-size: 0.72rem;
-  color: var(--mq-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-weight: 600;
-}
-
-/* Eine benannte, visuell gruppierte Einheit (Label + Inhalt) mit dem
- * Standard-Abstand des Spacing-Systems - ersetzt ad-hoc "gap: 0.3xrem"-
- * Werte an immer denselben Stellen. */
-.mq-field-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mq-space-xs);
-}
+.mq-muted { color: var(--muted); }
+.mq-error { color: var(--accent); font-size: 0.8rem; }
+.mq-saved { color: var(--saved); }

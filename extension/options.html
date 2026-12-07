@@ -3,33 +3,27 @@
 <head>
 <meta charset="UTF-8" />
 <title>Watchlist-Erweiterung: Einstellungen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" />
 <link rel="stylesheet" href="marquee.css" />
 <style>
-  body {
-    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-    background: var(--mq-bg); color: var(--mq-text); padding: 1.5rem; max-width: 480px;
-  }
-  h1 { font-size: 1.1rem; }
-  label { display: block; margin-top: 1rem; font-size: 0.85rem; color: var(--mq-muted); }
+  body { padding: 1.5rem; max-width: 480px; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin-top: 1rem; font-size: 0.8rem; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
   input {
-    width: 100%; background: var(--mq-card); border: 1px solid var(--mq-border); color: var(--mq-text);
-    padding: 0.5rem 0.7rem; border-radius: var(--mq-radius-md); font-size: 0.9rem; margin-top: 0.3rem;
+    width: 100%; padding: 0.5rem 0.7rem; font-size: 0.9rem; margin-top: 0.3rem;
   }
-  button {
-    margin-top: 1.2rem; background: var(--mq-accent); color: var(--mq-on-accent); border: none;
-    padding: 0.5rem 1rem; border-radius: var(--mq-radius-md); font-weight: 600; cursor: pointer;
-  }
-  #saved { margin-left: 0.6rem; color: var(--mq-success-text); font-size: 0.85rem; }
-  .hint { font-size: 0.78rem; color: var(--mq-muted); margin-top: 0.4rem; }
+  button { margin-top: 1.2rem; padding: 0.5rem 1rem; }
+  #saved { margin-left: 0.6rem; color: var(--saved); font-size: 0.85rem; }
+  .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; }
 </style>
 </head>
 <body>
-  <h1>⚙️ Watchlist-Erweiterung einrichten</h1>
+  <h1>Watchlist-Erweiterung einrichten</h1>
   <label for="backendUrl">Backend-URL (dein Server)</label>
   <input id="backendUrl" type="text" placeholder="https://watchlist.services.jan-brand.space" />
   <div class="hint">Ohne abschliessenden Schraegstrich.</div>
 
-  <button id="save">Speichern</button>
+  <button id="save" class="primary">Speichern</button>
   <span id="saved" style="display:none">Gespeichert ✓</span>
 
   <div class="hint" style="margin-top:1.5rem;">

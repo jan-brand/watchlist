@@ -3,47 +3,38 @@
 <head>
 <meta charset="UTF-8" />
 <title>Watchlist</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" />
 <link rel="stylesheet" href="marquee.css" />
 <style>
   body {
     width: 320px;
     max-width: 92vw;
-    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-    background: var(--mq-bg);
-    color: var(--mq-text);
-    margin: 0;
     padding: 0.75rem;
   }
-  h2 { font-size: 0.95rem; margin: 0 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
-  #not-configured { color: var(--mq-danger-text); font-size: 0.85rem; }
-  #not-configured a { color: var(--mq-accent); }
+  h2 { font-size: 1rem; margin: 0 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
+  #not-configured { color: var(--accent); font-size: 0.85rem; }
   .search-row { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
   input[type=text], input[type=password] {
-    flex: 1; background: var(--mq-card); border: 1px solid var(--mq-border); color: var(--mq-text);
-    padding: 0.4rem 0.6rem; border-radius: var(--mq-radius-md); font-size: 0.9rem; width: 100%;
+    flex: 1; padding: 0.4rem 0.6rem; font-size: 0.85rem; width: 100%;
   }
-  button {
-    background: var(--mq-accent); color: var(--mq-on-accent); border: none; padding: 0.4rem 0.7rem;
-    border-radius: var(--mq-radius-md); font-weight: 600; cursor: pointer; font-size: 0.85rem;
-  }
-  button.secondary { background: var(--mq-border); color: var(--mq-text); }
+  button { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
   #results { display: flex; flex-direction: column; gap: 0.4rem; max-height: 360px; overflow-y: auto; }
   .result {
-    display: flex; gap: 0.5rem; background: var(--mq-card); border-radius: var(--mq-radius-md); padding: 0.4rem;
+    display: flex; gap: 0.5rem; background: var(--card-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem;
     align-items: center;
   }
-  .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--mq-border); flex-shrink: 0; }
+  .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 3px; background: var(--placeholder-bg); flex-shrink: 0; }
   .result .meta { flex: 1; min-width: 0; }
-  .result .title { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .result .sub { font-size: 0.75rem; color: var(--mq-muted); }
-  .result button { flex-shrink: 0; font-size: 0.75rem; padding: 0.3rem 0.5rem; }
-  .result button.added { background: var(--mq-border); color: var(--mq-success-text); cursor: default; }
-  #status { font-size: 0.8rem; color: var(--mq-muted); margin-top: 0.4rem; min-height: 1.1em; }
-  #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: var(--mq-accent); font-size: 0.8rem; }
+  .result .title { font-family: 'Source Serif 4', Georgia, serif; font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .result .sub { font-size: 0.72rem; color: var(--muted); }
+  .result button { flex-shrink: 0; font-size: 0.72rem; padding: 0.3rem 0.5rem; }
+  .result button.added { background: var(--ink); color: var(--on-ink); border-color: var(--ink); cursor: default; }
+  #status { font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; min-height: 1.1em; }
+  #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; font-size: 0.78rem; text-decoration: underline; text-underline-offset: 2px; }
   #login-form, #totp-form { display: flex; flex-direction: column; gap: 0.5rem; }
-  #login-error, #totp-error { color: var(--mq-danger-text); font-size: 0.8rem; min-height: 1.1em; }
-  #current-user { font-size: 0.75rem; color: var(--mq-muted); font-weight: normal; }
-  #logout-link { color: var(--mq-muted); font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+  #login-error, #totp-error { color: var(--accent); font-size: 0.78rem; min-height: 1.1em; }
+  #current-user { font-size: 0.72rem; color: var(--muted); font-weight: normal; }
+  #logout-link { color: var(--muted); font-size: 0.72rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -54,31 +45,31 @@
 
   <!-- State 2: backend configured, but not logged in -->
   <div id="login-form" style="display:none">
-    <h2>🎬 Einloggen</h2>
+    <h2>Einloggen</h2>
     <input type="text" id="login-username" placeholder="Benutzername" autocomplete="username" />
     <input type="password" id="login-password" placeholder="Passwort" autocomplete="current-password" />
-    <button id="login-btn">Einloggen</button>
+    <button id="login-btn" class="primary">Einloggen</button>
     <div id="login-error"></div>
   </div>
 
   <!-- State 2b: backend configured, password OK, 2FA code needed -->
   <div id="totp-form" style="display:none">
-    <h2>🎬 Zwei-Faktor-Code</h2>
+    <h2>Zwei-Faktor-Code</h2>
     <input type="text" id="totp-code" placeholder="123456" autocomplete="one-time-code" inputmode="numeric" maxlength="6" />
-    <button id="totp-btn">Bestaetigen</button>
-    <button class="secondary" id="totp-back-btn">Zurueck</button>
+    <button id="totp-btn" class="primary">Bestaetigen</button>
+    <button id="totp-back-btn">Zurueck</button>
     <div id="totp-error"></div>
   </div>
 
   <!-- State 3: logged in -->
   <div id="main" style="display:none">
     <h2>
-      🎬 Watchlist
+      Watchlist
       <span id="current-user"></span>
     </h2>
     <div class="search-row">
       <input type="text" id="query" placeholder="Film/Serie suchen..." autofocus />
-      <button id="search-btn">Suchen</button>
+      <button id="search-btn" class="primary">Suchen</button>
     </div>
     <div id="results"></div>
     <div id="status"></div>

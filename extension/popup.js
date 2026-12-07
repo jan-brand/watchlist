@@ -55,7 +55,7 @@ function renderResult(item) {
     poster.src = item.poster_url;
   } else {
     poster = document.createElement("div");
-    poster.style.cssText = "width:36px;height:54px;background:#2a2e37;border-radius:4px;";
+    poster.style.cssText = "width:36px;height:54px;background:var(--placeholder-bg);border-radius:3px;";
   }
 
   const meta = document.createElement("div");
@@ -73,7 +73,7 @@ function renderResult(item) {
   meta.appendChild(subEl);
 
   const btn = document.createElement("button");
-  btn.textContent = "+ Watchlist";
+  btn.textContent = "Hinzufuegen";
 
   div.appendChild(poster);
   div.appendChild(meta);
@@ -91,7 +91,7 @@ function renderResult(item) {
       btn.classList.add("added");
     } catch (e) {
       btn.disabled = false;
-      btn.textContent = "+ Watchlist";
+      btn.textContent = "Hinzufuegen";
       statusEl.textContent = "Fehler: " + e.message;
     }
   });
