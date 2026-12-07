@@ -1,4 +1,10 @@
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
+// Leer = relative Pfade ("/api/...") gegen den eigenen Ursprung. Das ist
+// in Produktion richtig, weil das Backend den Frontend-Build selbst mit
+// ausliefert (ServeStaticModule) - beides laeuft also auf demselben
+// Origin/Port. Nur im lokalen "npm run dev" (Vite auf z.B. :5173,
+// Backend separat auf :8000) wird ueber .env.development auf
+// localhost:8000 gezeigt.
+const API_BASE = import.meta.env.VITE_API_BASE ?? '';
 
 export class ApiError extends Error {
   status: number;
