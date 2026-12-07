@@ -15,11 +15,27 @@ services:
       - TMDB_REGION=${TMDB_REGION:-DE}
       - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-true}
       - DATABASE_PATH=/app/data/watchlist.sqlite
-      # Noch nicht auf den Node-Stack portiert: automatischer
-      # Verfuegbarkeits-Refresh im Hintergrund, Benachrichtigungen
-      # (ntfy/SMTP) und verschluesselte Backups. Bis dahin ohne Wirkung.
+      # Automatischer Verfuegbarkeits-Refresh im Hintergrund (0 = aus).
+      - REFRESH_INTERVAL_HOURS=${REFRESH_INTERVAL_HOURS:-24}
+      # Benachrichtigungen bei neuer Verfuegbarkeit / Erscheinen - beide
+      # optional, pro Konto unter Einstellungen hinterlegt.
+      - NTFY_SERVER=${NTFY_SERVER:-https://ntfy.sh}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      # Leer = Backups deaktiviert. Siehe .env.example fuer BACKUP_HOST_DIR
+      # (der Host-Ordner, der unten nach /app/backup gemountet wird - fuer
+      # echten Nutzen am besten eine externe Platte/ein Netzwerkordner, nicht
+      # derselbe Datentraeger wie watchlist_data).
+      - BACKUP_DIR=${BACKUP_DIR:-}
+      - BACKUP_ENCRYPTION_KEY=${BACKUP_ENCRYPTION_KEY:-}
+      - BACKUP_INTERVAL_HOURS=${BACKUP_INTERVAL_HOURS:-24}
+      - BACKUP_KEEP_COUNT=${BACKUP_KEEP_COUNT:-14}
     volumes:
       - watchlist_data:/app/data
+      - ${BACKUP_HOST_DIR:-./backup}:/app/backup
 
 volumes:
   watchlist_data:

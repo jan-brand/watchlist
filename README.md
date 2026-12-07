@@ -331,18 +331,20 @@ Backup auch einen Totalausfall des Servers selbst uebersteht.
    Bedarf anpassen.
 5. `docker compose up -d` erneut ausfuehren.
 
-Verschluesselung nutzt ein projekteigenes, abhaengigkeitsfreies Modul
-(ChaCha20 + HMAC-SHA256, gegen die offiziellen RFC-8439-Testvektoren
-verifiziert) statt einer Drittanbieter-Bibliothek.
+Verschluesselung nutzt Node's eingebautes `crypto`-Modul (AES-256-GCM,
+authentifiziert) statt einer Drittanbieter-Bibliothek. Das ist funktional
+aequivalent zur ChaCha20+HMAC-Implementierung der alten Python-Version, aber
+nicht binaerkompatibel - ein mit der alten App erstelltes `.db.enc` laesst
+sich damit nicht entschluesseln (und umgekehrt).
 
 ### Manuelles Backup / Wiederherstellen
 
 ```bash
 # Sofort ein Backup erstellen (zusaetzlich zum automatischen Zeitplan)
-docker compose exec watchlist python -m app.manage backup-now
+docker compose exec watchlist node scripts/backup-now.mjs
 
-# Ein verschluesseltes Backup wiederherstellen (fragt die Passphrase interaktiv ab)
-docker compose exec watchlist python -m app.manage decrypt-backup /app/backup/watchlist-20260101-120000.db.enc /app/backup/restored.db
+# Ein verschluesseltes Backup wiederherstellen
+docker compose exec watchlist node scripts/decrypt-backup.mjs /app/backup/watchlist-20260101-120000.db.enc /app/backup/restored.db <passphrase>
 ```
 
 **Wichtig**: die `BACKUP_ENCRYPTION_KEY`-Passphrase gut aufbewahren (z.B.
