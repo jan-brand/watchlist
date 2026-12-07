@@ -249,7 +249,7 @@ export function ItemCard({
 
         <StarRating value={item.rating} onChange={(r) => void setRating(r)} />
 
-        <button type="button" className="ghost toggle-details" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="toggle-details" onClick={() => setOpen((v) => !v)}>
           {open ? 'Details ausblenden' : 'Details'}
         </button>
         </div>
