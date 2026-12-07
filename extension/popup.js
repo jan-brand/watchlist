@@ -58,7 +58,7 @@ function renderResult(item) {
     poster.src = item.poster_url;
   } else {
     poster = document.createElement("div");
-    poster.style.cssText = "width:36px;height:54px;background:var(--placeholder-bg);border-radius:3px;";
+    poster.style.cssText = "width:56px;height:84px;background:var(--placeholder-bg);border-radius:3px;flex-shrink:0;";
   }
 
   const meta = document.createElement("div");
