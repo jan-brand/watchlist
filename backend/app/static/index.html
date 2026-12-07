@@ -68,11 +68,11 @@
      bleibt das Cover immer komplett sichtbar, in voller Breite. */
   .card-poster {
     position: relative; overflow: hidden; flex-shrink: 0; align-self: flex-start;
-    width: 112px; aspect-ratio: 2 / 3;
+    width: 150px; aspect-ratio: 2 / 3;
     border-radius: var(--mq-radius-lg) 0 0 var(--mq-radius-lg);
   }
   @media (max-width: 420px) {
-    .card-poster { width: 88px; }
+    .card-poster { width: 120px; }
   }
   .card-poster img { width: 100%; height: 100%; object-fit: cover; background: var(--mq-border); display: block; }
   .poster-placeholder {
@@ -141,6 +141,14 @@
   .common-regions-row { display: flex; gap: 0.4rem; align-items: baseline; }
   .common-regions-row .country { min-width: 90px; color: var(--muted); flex-shrink: 0; }
 
+  /* Status-Pills und Bewertung in einer gemeinsamen Reihe statt als zwei
+     separate Bloecke untereinander - nutzt die Breite, die das querliegende
+     Kartenlayout bietet, besser aus und spart Kartenhoehe. Faellt auf
+     schmalen Karten per flex-wrap sauber auf zwei Zeilen um. */
+  .status-rating-row { display: flex; align-items: center; gap: var(--mq-space-sm); flex-wrap: wrap; }
+  .status-rating-row .status-row { flex: 1; min-width: 150px; }
+  .status-rating-row .rating-row { flex-shrink: 0; }
+
   /* Status pills */
   .status-row { display: flex; gap: 0.3rem; }
   .status-btn {
@@ -149,9 +157,9 @@
   }
   .status-btn.active { background: var(--accent); color: #0f1115; }
 
-  /* Star rating - mit Beschriftung ("Bewertung") und sichtbarem Zahlenwert
-     statt nur nackter Sterne-Icons ohne jeden Kontext. */
-  .rating-row { display: flex; align-items: center; justify-content: space-between; }
+  /* Star rating - kompakt neben den Status-Pills statt eigener Block mit
+     Label; "Bewertung" bleibt per aria-label fuer Screenreader erhalten. */
+  .rating-row { display: flex; align-items: center; gap: 0.3rem; }
   .rating-value { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
   .stars { display: flex; gap: 0.15rem; cursor: pointer; }
   .star { font-size: 1.1rem; color: #3a3f4a; transition: color var(--mq-dur-fast) var(--mq-ease), transform var(--mq-dur-fast) var(--mq-ease); }
@@ -720,22 +728,22 @@ function titleQuery(item) {
   return `${item.title}${item.year ? ` (${item.year})` : ""}`;
 }
 
+// Kompakte Form (keine eigene "BEWERTUNG"-Beschriftungszeile mehr) - sitzt
+// jetzt direkt neben den Status-Pills statt als eigener Block darunter,
+// das Label bleibt per aria-label fuer Screenreader erhalten.
 function starRow(itemId, rating) {
   let stars = "";
   for (let i = 1; i <= 5; i++) {
     const label = i === 1 ? "1 Stern" : `${i} Sterne`;
     stars += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}" role="radio" aria-checked="${rating === i}" title="${label}">★</span>`;
   }
-  // Kurzform statt "Keine Bewertung" - in der schmalen Karte (240px) bricht
-  // der laengere Text sonst neben den Sternen in eine zweite Zeile um.
+  // Kurzform statt "Keine Bewertung" - im schmalen Platz neben den Status-
+  // Pills bricht der laengere Text sonst neben den Sternen um.
   const valueText = rating > 0 ? `${rating}/5` : "–";
   return `
-    <div class="rating-group mq-field-group">
-      <span class="rating-group-label mq-label">Bewertung</span>
-      <div class="rating-row">
-        <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
-        <span class="rating-value">${valueText}</span>
-      </div>
+    <div class="rating-row">
+      <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
+      <span class="rating-value">${valueText}</span>
     </div>`;
 }
 
@@ -908,13 +916,15 @@ function renderCard(item) {
           ${releaseHint(item)}
           <div>${genreBadges(item.genres)}</div>
         </div>
-        <div class="status-row">${statusButtons}</div>
+        <div class="status-rating-row">
+          <div class="status-row">${statusButtons}</div>
+          ${starRow(item.id, item.rating || 0)}
+        </div>
         <div class="mq-field-group">
           <div class="mq-label">Verfuegbar bei</div>
           <div>${providerBadges(item)}</div>
         </div>
         ${episodeRow(item)}
-        ${starRow(item.id, item.rating || 0)}
       </div>
       <div class="card-popover" hidden role="dialog" aria-label="Weitere Optionen fuer ${item.title}">
         <div class="popover-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
