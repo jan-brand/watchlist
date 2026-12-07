@@ -103,10 +103,14 @@
   /* Similar-titles expandable panel on a card */
   .similar-panel { display: none; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem; }
   .similar-panel.active { display: flex; }
-  .similar-item { display: flex; gap: 0.5rem; align-items: center; background: var(--mq-sunken); border-radius: var(--mq-radius-md); padding: 0.4rem; }
+  .similar-item { display: flex; flex-direction: column; gap: 0.4rem; background: var(--mq-sunken); border-radius: var(--mq-radius-md); padding: 0.4rem; }
+  .similar-item-row { display: flex; gap: 0.5rem; align-items: center; }
   .similar-item img { width: 32px; height: 48px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
-  .similar-item .meta { flex: 1; min-width: 0; font-size: 0.78rem; }
+  .similar-item .meta { flex: 1; min-width: 0; font-size: 0.78rem; cursor: pointer; }
+  .similar-item .meta:hover { color: var(--mq-accent); }
   .similar-item button { font-size: 0.7rem; padding: 0.25rem 0.4rem; }
+  .similar-detail { display: none; font-size: 0.75rem; color: var(--muted); line-height: 1.4; padding: 0 0.2rem; }
+  .similar-detail.active { display: block; }
 
   /* Top-level nav */
   #nav { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; border-bottom: 1px solid #2a2e37; padding-bottom: 0.8rem; }
@@ -794,9 +798,12 @@ async function toggleSimilar(id, card, btn) {
       ? '<div class="card-meta">Keine Empfehlungen gefunden.</div>'
       : items.slice(0, 6).map(r => `
           <div class="similar-item" data-tmdb="${r.tmdb_id}" data-type="${r.media_type}">
-            ${r.poster_url ? `<img src="${r.poster_url}">` : ""}
-            <div class="meta">${r.title}${r.year ? ` (${r.year})` : ""}</div>
-            <button data-action="add-similar">+ Watchlist</button>
+            <div class="similar-item-row">
+              ${r.poster_url ? `<img src="${r.poster_url}">` : ""}
+              <div class="meta" tabindex="0" role="button" aria-expanded="false">${r.title}${r.year ? ` (${r.year})` : ""}</div>
+              <button data-action="add-similar">+ Watchlist</button>
+            </div>
+            <div class="similar-detail"></div>
           </div>`).join("");
     panel.querySelectorAll(".similar-item").forEach(el => {
       const addBtn = el.querySelector('[data-action="add-similar"]');
@@ -809,6 +816,49 @@ async function toggleSimilar(id, card, btn) {
         } catch (e) {
           addBtn.disabled = false;
           addBtn.textContent = "Fehler";
+        }
+      });
+
+      // Klick (oder Enter/Leertaste) auf Titel/Poster-Zeile klappt eine
+      // Detail-Ansicht auf (Beschreibung + Genres), lazy per Klick geladen
+      // und danach gecacht, statt die Empfehlungsliste von vornherein mit
+      // Detaildaten pro Titel aufzublaehen.
+      const metaEl = el.querySelector(".meta");
+      const detailEl = el.querySelector(".similar-detail");
+      let detailLoaded = false;
+
+      async function toggleDetail() {
+        const isOpen = detailEl.classList.contains("active");
+        if (isOpen) {
+          detailEl.classList.remove("active");
+          metaEl.setAttribute("aria-expanded", "false");
+          return;
+        }
+        metaEl.setAttribute("aria-expanded", "true");
+        if (!detailLoaded) {
+          detailEl.textContent = "Lade...";
+          detailEl.classList.add("active");
+          try {
+            const d = await api(`/api/tmdb/${el.dataset.type}/${el.dataset.tmdb}`);
+            detailLoaded = true;
+            const overview = d.overview ? d.overview.replace(/</g, "&lt;") : "Keine Beschreibung verfuegbar.";
+            const genresLine = d.genres && d.genres.length > 0
+              ? `<div class="card-meta" style="margin-top:0.3rem;">${d.genres.join(", ")}</div>`
+              : "";
+            detailEl.innerHTML = `<div>${overview}</div>${genresLine}`;
+          } catch (e) {
+            detailEl.textContent = "Fehler: " + e.message;
+          }
+          return;
+        }
+        detailEl.classList.add("active");
+      }
+
+      metaEl.addEventListener("click", toggleDetail);
+      metaEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleDetail();
         }
       });
     });

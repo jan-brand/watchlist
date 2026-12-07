@@ -291,6 +291,7 @@ Session-Cookie - beide kommen aus `/api/login`.
 | POST | `/api/suggestions/{id}/dismiss` | Vorschlag ablehnen |
 | GET | `/api/watchlist/{id}/trailer` | YouTube-Video-Key des besten gefundenen Trailers (oder `null`) |
 | GET | `/api/watchlist/{id}/similar` | TMDb-Empfehlungen zu diesem Titel (gleiches Format wie `/api/search`) |
+| GET | `/api/tmdb/{media_type}/{tmdb_id}` | Volle TMDb-Details (Beschreibung, Genres) zu einem beliebigen Titel - fuer die aufklappbare Detail-Ansicht bei "Aehnliche Titel" |
 | GET | `/api/watchlist/export?format=json\|csv&scope=mine\|shared` | Watchlist (eigene oder gemeinsame) als Datei herunterladen |
 | GET/PUT | `/api/account/public-share` | eigenen oeffentlichen Lese-Link lesen/setzen (`{enabled, regenerate?}`) |
 | GET | `/api/public/{token}` | unauthentifiziert: persoenliche Liste des Token-Inhabers, nur lesend (kein Login noetig) |

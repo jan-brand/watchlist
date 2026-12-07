@@ -501,6 +501,24 @@ async def search(q: str, current_user: User = Depends(auth.get_current_user)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/tmdb/{media_type}/{tmdb_id}")
+async def tmdb_details(
+    media_type: str, tmdb_id: int, current_user: User = Depends(auth.get_current_user)
+):
+    """Full TMDb details (incl. overview + genres) for a title that may not
+    be on any watchlist yet - used by the "Aehnliche Titel"/search-result
+    detail expand-on-click, which needs richer info than the compact
+    recommendation/search result already shown (that one only has
+    overview, not genres).
+    """
+    if media_type not in ("movie", "tv"):
+        raise HTTPException(status_code=400, detail="media_type muss 'movie' oder 'tv' sein.")
+    try:
+        return await tmdb.get_details(media_type, tmdb_id)
+    except tmdb.TMDbError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ---------- Watchlist CRUD (every item is scoped to the logged-in account) ----------
 
 
