@@ -169,6 +169,11 @@ h1 { font-size: 32px; margin: 20px 0; }
 .detail-actions button:hover { border-color: var(--ink); }
 .detail-actions button.remove, .card .remove { color: var(--accent); border-color: var(--accent); }
 .region-results { font-size: 12px; padding-left: 18px; margin: 0; }
+.suggest-row { display: flex; align-items: center; gap: 8px; }
+.suggest-row select { padding: 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; }
+.suggest-row button { font-size: 11px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink); }
+
+.suggestions-inbox p { color: var(--muted); font-size: 14px; }
 .trailer iframe { border: 1px solid var(--ink); border-radius: 4px; }
 
 .random-picker { max-width: 700px; }

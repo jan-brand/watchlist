@@ -1,17 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './AuthContext';
 import { LoginScreen } from './components/LoginScreen';
 import { WatchlistView } from './components/WatchlistView';
 import { RandomPicker } from './components/RandomPicker';
 import { SettingsView } from './components/SettingsView';
+import { SuggestionsInbox } from './components/SuggestionsInbox';
 import { ThemeToggle } from './components/ThemeToggle';
+import { api } from './api';
 import './App.css';
 
-type Tab = 'watchlist' | 'random' | 'settings';
+type Tab = 'watchlist' | 'random' | 'suggestions' | 'settings';
 
 function AppShell() {
   const { username, logout } = useAuth();
   const [tab, setTab] = useState<Tab>('watchlist');
+  const [suggestionCount, setSuggestionCount] = useState(0);
+
+  useEffect(() => {
+    api.listSuggestions().then((rows) => setSuggestionCount(rows.length)).catch(() => {});
+  }, []);
 
   return (
     <div className="app-shell">
@@ -23,6 +30,9 @@ function AppShell() {
           </button>
           <button type="button" className={tab === 'random' ? 'active' : ''} onClick={() => setTab('random')}>
             Was soll ich schauen?
+          </button>
+          <button type="button" className={tab === 'suggestions' ? 'active' : ''} onClick={() => setTab('suggestions')}>
+            Vorschläge{suggestionCount > 0 ? ` (${suggestionCount})` : ''}
           </button>
           <button type="button" className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>
             Einstellungen
@@ -38,6 +48,7 @@ function AppShell() {
       <main>
         {tab === 'watchlist' && <WatchlistView />}
         {tab === 'random' && <RandomPicker />}
+        {tab === 'suggestions' && <SuggestionsInbox onCountChange={setSuggestionCount} />}
         {tab === 'settings' && <SettingsView />}
       </main>
     </div>

@@ -32,9 +32,11 @@ export function WatchlistView() {
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('added_desc');
   const [subscribedProviders, setSubscribedProviders] = useState<string[]>([]);
+  const [otherUsers, setOtherUsers] = useState<string[]>([]);
 
   useEffect(() => {
     api.getSubscribedProviders().then((s) => setSubscribedProviders(s.subscribed)).catch(() => {});
+    api.otherUsers().then((users) => setOtherUsers(users.map((u) => u.username))).catch(() => {});
   }, []);
 
   const load = useCallback((s: ScopeFilter) => {
@@ -134,6 +136,7 @@ export function WatchlistView() {
             onChange={update}
             onRemove={(id) => void remove(id)}
             subscribedProviders={subscribedProviders}
+            otherUsers={otherUsers}
           />
         ))}
         {items && visible.length === 0 && <p>Nichts gefunden.</p>}

@@ -13,5 +13,6 @@ import { AuthModule } from '../auth/auth.module.js';
   imports: [TypeOrmModule.forFeature([WatchlistItem, User]), TmdbModule, AuthModule],
   controllers: [WatchlistController, PublicController, PublicPageController],
   providers: [WatchlistService],
+  exports: [WatchlistService],
 })
 export class WatchlistModule {}

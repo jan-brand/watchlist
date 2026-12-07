@@ -151,12 +151,36 @@ console.log(`Watchlist-Eintraege migriert: ${migratedItems}${skippedItems ? ` ($
 
 const oldSuggestionTable = findTable(oldDb, ['suggestion']);
 if (oldSuggestionTable) {
-  const count = oldDb.prepare(`SELECT COUNT(*) AS n FROM "${oldSuggestionTable}"`).get().n;
-  if (count > 0) {
-    console.log(
-      `Hinweis: ${count} Vorschlaege (Suggestion-Tabelle) gefunden, aber noch NICHT migriert - diese Funktion existiert im neuen Backend noch nicht.`,
-    );
+  const oldSuggestions = oldDb.prepare(`SELECT * FROM "${oldSuggestionTable}"`).all();
+  const insertSuggestion = newDb.prepare(`
+    INSERT INTO "suggestion"
+      (id, tmdbId, mediaType, title, year, posterUrl, fromUserId, toUserId, status, createdAt)
+    VALUES (@id, @tmdbId, @mediaType, @title, @year, @posterUrl, @fromUserId, @toUserId, @status, @createdAt)
+    ON CONFLICT(id) DO NOTHING
+  `);
+  let migratedSuggestions = 0;
+  let skippedSuggestions = 0;
+  for (const row of oldSuggestions) {
+    const existing = newDb.prepare('SELECT id FROM "suggestion" WHERE id = ?').get(row.id);
+    if (existing) {
+      skippedSuggestions += 1;
+      continue;
+    }
+    insertSuggestion.run({
+      id: row.id,
+      tmdbId: row.tmdb_id,
+      mediaType: row.media_type,
+      title: row.title,
+      year: row.year ?? null,
+      posterUrl: row.poster_url ?? null,
+      fromUserId: row.from_user_id,
+      toUserId: row.to_user_id,
+      status: row.status ?? 'pending',
+      createdAt: row.created_at ?? new Date().toISOString(),
+    });
+    migratedSuggestions += 1;
   }
+  console.log(`Vorschlaege migriert: ${migratedSuggestions}${skippedSuggestions ? ` (${skippedSuggestions} schon vorhanden, uebersprungen)` : ''}`);
 }
 
 console.log('Fertig. Bitte pruefen, ob Login und Watchlist jetzt wie erwartet aussehen.');

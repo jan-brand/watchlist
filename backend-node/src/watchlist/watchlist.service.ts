@@ -189,6 +189,26 @@ export class WatchlistService {
     return this.toOut(saved, await this.resolveAddedBy(saved));
   }
 
+  // Fuer "Vorschlag annehmen": legt einen neuen, eigenstaendigen Eintrag auf
+  // der Watchlist des Empfaengers an (falls er den Titel nicht schon hat).
+  async findExistingForUser(userId: number, tmdbId: number, mediaType: string): Promise<WatchlistItemOut | null> {
+    const existing = await this.items.findOne({ where: { userId, tmdbId, mediaType, isShared: false } });
+    return existing ? this.toOut(existing) : null;
+  }
+
+  async createForUser(userId: number, details: Awaited<ReturnType<TmdbService['getDetails']>>): Promise<WatchlistItemOut> {
+    const item = this.makeItem(userId, details);
+    try {
+      const providers = await this.tmdb.getWatchProviders(item.mediaType, item.tmdbId);
+      item.providersJson = JSON.stringify(providers);
+      item.providersCheckedAt = new Date();
+    } catch {
+      // still save the item even if the provider lookup fails
+    }
+    const saved = await this.items.save(item);
+    return this.toOut(saved);
+  }
+
   async remove(itemId: number, userId: number): Promise<void> {
     const item = await this.getAccessibleOrThrow(itemId, userId);
     await this.items.remove(item);

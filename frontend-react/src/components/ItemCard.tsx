@@ -45,11 +45,13 @@ export function ItemCard({
   onChange,
   onRemove,
   subscribedProviders,
+  otherUsers = [],
 }: {
   item: WatchlistItem;
   onChange: (updated: WatchlistItem) => void;
   onRemove: (id: number) => void;
   subscribedProviders: string[];
+  otherUsers?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState(item.notes ?? '');
@@ -61,6 +63,8 @@ export function ItemCard({
   const [regionCode, setRegionCode] = useState('');
   const [singleRegionResult, setSingleRegionResult] = useState<WatchProviders | null>(null);
   const [showAllProviders, setShowAllProviders] = useState(false);
+  const [suggestTarget, setSuggestTarget] = useState(otherUsers[0] ?? '');
+  const [suggestStatus, setSuggestStatus] = useState<string | null>(null);
 
   function preservingScroll<T>(fn: () => Promise<T>): Promise<T> {
     const y = window.scrollY;
@@ -142,6 +146,17 @@ export function ItemCard({
       setRegionResults(await api.providersForCommonRegions(item.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Verfuegbarkeit konnte nicht geprueft werden.');
+    }
+  }
+
+  async function suggestToUser() {
+    if (!suggestTarget) return;
+    setSuggestStatus(null);
+    try {
+      const res = await api.suggest(item.id, suggestTarget);
+      setSuggestStatus(res.already_suggested ? `${suggestTarget} hat diesen Titel schon offen.` : `An ${suggestTarget} vorgeschlagen.`);
+    } catch (e) {
+      setSuggestStatus(e instanceof Error ? e.message : 'Vorschlagen fehlgeschlagen.');
     }
   }
 
@@ -304,6 +319,18 @@ export function ItemCard({
               </button>
               <button type="button" className="remove" onClick={() => onRemove(item.id)}>Entfernen</button>
             </div>
+
+            {otherUsers.length > 0 && (
+              <div className="suggest-row">
+                <select value={suggestTarget} onChange={(e) => setSuggestTarget(e.target.value)} aria-label="Vorschlagen an">
+                  {otherUsers.map((u) => (
+                    <option key={u} value={u}>{u}</option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => void suggestToUser()}>Vorschlagen</button>
+                {suggestStatus && <span className="saved-hint">{suggestStatus}</span>}
+              </div>
+            )}
 
             <div className="region-search">
               <input

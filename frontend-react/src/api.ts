@@ -98,6 +98,17 @@ export interface CommonRegionProviders extends WatchProviders {
   label: string;
 }
 
+export interface Suggestion {
+  id: number;
+  tmdb_id: number;
+  media_type: MediaType;
+  title: string;
+  year: string | null;
+  poster_url: string | null;
+  from_username: string;
+  created_at: string;
+}
+
 export const api = {
   me: () => request<{ username: string }>('/api/me'),
   login: (username: string, password: string) =>
@@ -167,4 +178,14 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ enabled, regenerate }),
     }),
+
+  otherUsers: () => request<{ username: string }[]>('/api/users'),
+  suggest: (itemId: number, toUsername: string) =>
+    request<{ ok: true; already_suggested?: boolean }>(`/api/watchlist/${itemId}/suggest`, {
+      method: 'POST',
+      body: JSON.stringify({ to_username: toUsername }),
+    }),
+  listSuggestions: () => request<Suggestion[]>('/api/suggestions'),
+  acceptSuggestion: (id: number) => request<WatchlistItem>(`/api/suggestions/${id}/accept`, { method: 'POST' }),
+  dismissSuggestion: (id: number) => request(`/api/suggestions/${id}/dismiss`, { method: 'POST' }),
 };
