@@ -29,6 +29,15 @@ function releaseHint(item: WatchlistItem): string | null {
   return `Erscheint am ${release.toLocaleDateString('de-DE')}`;
 }
 
+function durationText(item: WatchlistItem): string | null {
+  if (!item.runtime_minutes) return null;
+  if (item.media_type === 'tv') return `~${item.runtime_minutes} Min/Episode`;
+  const h = Math.floor(item.runtime_minutes / 60);
+  const m = item.runtime_minutes % 60;
+  if (h === 0) return `${m} Min`;
+  return m === 0 ? `${h} Std` : `${h} Std ${m} Min`;
+}
+
 export function ItemCard({
   item,
   onChange,
@@ -73,6 +82,14 @@ export function ItemCard({
   async function saveEpisodeProgress(season: number | null, episode: number | null) {
     const updated = await api.updateItem(item.id, { watched_season: season, watched_episode: episode });
     onChange(updated);
+  }
+
+  async function stepSeason(delta: number) {
+    await saveEpisodeProgress(Math.max(0, (item.watched_season ?? 0) + delta), item.watched_episode);
+  }
+
+  async function stepEpisode(delta: number) {
+    await saveEpisodeProgress(item.watched_season, Math.max(0, (item.watched_episode ?? 0) + delta));
   }
 
   async function refresh() {
@@ -162,9 +179,19 @@ export function ItemCard({
           {item.title}{item.year ? ` (${item.year})` : ''}
         </a>
         <div className="meta">
-          {item.media_type === 'movie' ? 'Film' : 'Serie'}
-          {item.runtime_minutes ? ` · ${item.runtime_minutes} Min.` : ''}
-          {item.added_by_username ? ` · von ${item.added_by_username}` : ''}
+          <span>
+            {item.media_type === 'movie' ? 'Film' : 'Serie'}
+            {durationText(item) ? ` · ${durationText(item)}` : ''}
+            {item.added_by_username ? ` · von ${item.added_by_username}` : ''}
+          </span>
+          {item.vote_average != null && (
+            <span
+              className="tmdb-rating"
+              title={item.vote_count ? `TMDb-Bewertung aus ${item.vote_count} Stimmen` : 'TMDb-Bewertung'}
+            >
+              ★ {item.vote_average.toFixed(1)}
+            </span>
+          )}
         </div>
         {upcoming && <div className="release-hint">{upcoming}</div>}
 
@@ -205,37 +232,36 @@ export function ItemCard({
         </div>
       </div>
 
+      {item.media_type === 'tv' && (
+        <div className="episode-row">
+          <span className="episode-row-label">Zuletzt geschaut</span>
+          <div className="stepper">
+            <span className="stepper-unit">Staffel</span>
+            <button type="button" className="stepper-btn" aria-label="Staffel verringern" onClick={() => void stepSeason(-1)}>
+              −
+            </button>
+            <span className="stepper-value">{item.watched_season ?? '–'}</span>
+            <button type="button" className="stepper-btn" aria-label="Staffel erhoehen" onClick={() => void stepSeason(1)}>
+              +
+            </button>
+          </div>
+          <div className="stepper">
+            <span className="stepper-unit">Folge</span>
+            <button type="button" className="stepper-btn" aria-label="Folge verringern" onClick={() => void stepEpisode(-1)}>
+              −
+            </button>
+            <span className="stepper-value">{item.watched_episode ?? '–'}</span>
+            <button type="button" className="stepper-btn" aria-label="Folge erhoehen" onClick={() => void stepEpisode(1)}>
+              +
+            </button>
+          </div>
+        </div>
+      )}
+
         {open && (
           <div className="details">
             {item.overview && <p className="overview">{item.overview}</p>}
             {item.genres.length > 0 && <div className="genres">{item.genres.join(' · ')}</div>}
-
-            {item.media_type === 'tv' && (
-              <div className="episode-progress">
-                <label>
-                  Staffel
-                  <input
-                    type="number"
-                    min={0}
-                    defaultValue={item.watched_season ?? ''}
-                    onBlur={(e) =>
-                      void saveEpisodeProgress(e.target.value ? parseInt(e.target.value, 10) : null, item.watched_episode)
-                    }
-                  />
-                </label>
-                <label>
-                  Folge
-                  <input
-                    type="number"
-                    min={0}
-                    defaultValue={item.watched_episode ?? ''}
-                    onBlur={(e) =>
-                      void saveEpisodeProgress(item.watched_season, e.target.value ? parseInt(e.target.value, 10) : null)
-                    }
-                  />
-                </label>
-              </div>
-            )}
 
             <label className="notes-field">
               Notizen

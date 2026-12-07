@@ -31,6 +31,8 @@ export interface Details extends SearchResult {
   genres: string[];
   release_date: string | null;
   runtime_minutes: number | null;
+  vote_average: number | null;
+  vote_count: number | null;
 }
 
 @Injectable()
@@ -152,6 +154,8 @@ export class TmdbService {
       genres: (item.genres ?? []).map((g: any) => g.name).filter(Boolean),
       release_date: date || null,
       runtime_minutes: runtimeMinutes,
+      vote_average: typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average : null,
+      vote_count: typeof item.vote_count === 'number' ? item.vote_count : null,
     };
   }
 

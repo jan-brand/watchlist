@@ -23,6 +23,8 @@ export interface WatchlistItemOut {
   genres: string[];
   release_date: string | null;
   runtime_minutes: number | null;
+  vote_average: number | null;
+  vote_count: number | null;
   watched_season: number | null;
   watched_episode: number | null;
   is_shared: boolean;
@@ -56,6 +58,8 @@ export class WatchlistService {
       genres: item.genresJson ? JSON.parse(item.genresJson) : [],
       release_date: item.releaseDate,
       runtime_minutes: item.runtimeMinutes,
+      vote_average: item.voteAverage,
+      vote_count: item.voteCount,
       watched_season: item.watchedSeason,
       watched_episode: item.watchedEpisode,
       is_shared: item.isShared,
@@ -121,6 +125,8 @@ export class WatchlistService {
       posterUrl: details.poster_url,
       releaseDate: details.release_date,
       runtimeMinutes: details.runtime_minutes,
+      voteAverage: details.vote_average,
+      voteCount: details.vote_count,
     });
     item.genresJson = details.genres?.length ? JSON.stringify(details.genres) : null;
     return item;
@@ -200,6 +206,8 @@ export class WatchlistService {
       item.genresJson = details.genres?.length ? JSON.stringify(details.genres) : null;
       item.releaseDate = details.release_date;
       item.runtimeMinutes = details.runtime_minutes;
+      item.voteAverage = details.vote_average;
+      item.voteCount = details.vote_count;
     } catch {
       // keep whatever genres/release_date/runtime we already had cached
     }

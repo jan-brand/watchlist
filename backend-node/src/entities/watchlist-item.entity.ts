@@ -64,6 +64,15 @@ export class WatchlistItem {
   @Column({ type: 'int', nullable: true })
   runtimeMinutes!: number | null;
 
+  // TMDb's eigene Durchschnittsbewertung (0-10) der Plattform-Nutzer, nicht
+  // zu verwechseln mit `rating` oben (das ist die persoenliche 1-5-Sterne-
+  // Bewertung in dieser App).
+  @Column({ type: 'real', nullable: true })
+  voteAverage!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  voteCount!: number | null;
+
   @Column({ type: 'int', nullable: true })
   watchedSeason!: number | null;
 

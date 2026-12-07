@@ -60,6 +60,8 @@ export interface WatchlistItem {
   genres: string[];
   release_date: string | null;
   runtime_minutes: number | null;
+  vote_average: number | null;
+  vote_count: number | null;
   watched_season: number | null;
   watched_episode: number | null;
   is_shared: boolean;

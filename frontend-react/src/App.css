@@ -87,7 +87,11 @@ h1 { font-size: 32px; margin: 20px 0; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
 .card { border: 1px solid var(--ink); border-radius: 4px; background: var(--card-bg); overflow: hidden; display: flex; flex-direction: column; }
-.card-main { display: flex; flex-direction: row; align-items: stretch; }
+/* align-items: flex-start statt stretch - sonst wird das Bild von Flexbox
+   auf die volle Hoehe der (oft hoeheren) .card-body gestreckt, obwohl es
+   eine feste Breite + aspect-ratio hat. Das Ergebnis war ein ueberdehntes
+   Bild, bei dem object-fit: cover dann Kopf/Seiten abschneidet. */
+.card-main { display: flex; flex-direction: row; align-items: flex-start; }
 .poster { width: 110px; flex-shrink: 0; aspect-ratio: 2/3; object-fit: cover; display: block; background: var(--placeholder-bg); }
 .poster-placeholder { width: 110px; flex-shrink: 0; aspect-ratio: 2/3; background: var(--placeholder-bg); display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .card-body { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
@@ -102,7 +106,8 @@ h1 { font-size: 32px; margin: 20px 0; }
 }
 .card .title { font-weight: 700; font-size: 17px; line-height: 1.25; color: var(--ink); text-decoration: none; }
 .card .title:hover { text-decoration: underline; }
-.card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); }
+.card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.tmdb-rating { color: var(--ink); font-weight: 600; }
 .release-hint { font-size: 11px; color: var(--accent); font-family: 'IBM Plex Mono', monospace; }
 
 .provider-badges { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -126,9 +131,17 @@ h1 { font-size: 32px; margin: 20px 0; }
 .details { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px; }
 .details .overview { font-size: 13px; line-height: 1.4; margin: 0; }
 .details .genres { font-size: 11px; color: var(--muted); }
-.episode-progress { display: flex; gap: 10px; }
-.episode-progress label, .notes-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
-.episode-progress input { width: 70px; padding: 6px; border: 1px solid var(--ink); border-radius: 4px; }
+
+/* Immer sichtbare "Zuletzt geschaut"-Zeile fuer Serien, ueber die volle
+   Kartenbreite (unter Poster + Inhalt), statt versteckt in den Details. */
+.episode-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 16px; border-top: 1px dashed var(--line); font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--muted); }
+.episode-row-label { flex-shrink: 0; }
+.stepper { display: flex; align-items: center; gap: 2px; }
+.stepper-unit { color: var(--muted); }
+.stepper-btn { width: 22px; height: 22px; padding: 0; border: 1px solid var(--ink); border-radius: 3px; background: transparent; color: var(--ink); font-size: 13px; line-height: 1; }
+.stepper-value { display: inline-block; min-width: 20px; text-align: center; color: var(--ink); font-weight: 600; }
+
+.notes-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
 .notes-field textarea { padding: 8px; border: 1px solid var(--ink); border-radius: 4px; font-family: 'Source Serif 4', serif; resize: vertical; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .detail-actions button { font-size: 11px; padding: 6px 10px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); }
