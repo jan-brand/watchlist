@@ -494,6 +494,16 @@
         <div class="mq-label">Genre</div>
         <div class="filter-tabs" id="random-genre-chips"></div>
       </div>
+      <div class="mq-field-group">
+        <div class="mq-label">Verfuegbarkeit</div>
+        <div class="filter-tabs" id="random-subscribed-filter">
+          <button data-ronlysub="0" class="active">Alle</button>
+          <button data-ronlysub="1">Nur bei meinen Abos</button>
+        </div>
+        <div id="random-no-providers-hint" class="sub" style="display:none; font-size:0.78rem; margin:0.3rem 0 0;">
+          Keine Abo-Dienste hinterlegt - in den Einstellungen festlegen.
+        </div>
+      </div>
     </div>
 
     <div class="random-cta-row">
@@ -942,7 +952,18 @@ let randomStatusFilter = "geplant";
 let randomTypeFilter = "";
 let randomGenreFilter = null;
 let randomDurationFilter = null; // null = alle, sonst max. Minuten
+let randomOnlySubscribed = false;
 let currentRandomPick = null;
+
+function itemAvailableOnSubscribed(item) {
+  if (!item.providers || item.providers.available === false) return false;
+  const all = [
+    ...(item.providers.flatrate || []),
+    ...(item.providers.free || []),
+    ...(item.providers.ads || []),
+  ];
+  return all.some(p => subscribedProviders.includes(p.name));
+}
 
 function randomCandidates() {
   let items = allItems;
@@ -954,6 +975,7 @@ function randomCandidates() {
     // ausschliessen, sonst verschwindet bei vielen Alt-Eintraegen fast alles.
     items = items.filter(i => !i.runtime_minutes || i.runtime_minutes <= randomDurationFilter);
   }
+  if (randomOnlySubscribed) items = items.filter(itemAvailableOnSubscribed);
   return items;
 }
 
@@ -1022,6 +1044,8 @@ function loadRandomView() {
   renderRandomGenreChips();
   document.getElementById("random-pick-result").style.display = "none";
   document.getElementById("random-empty").style.display = "none";
+  document.getElementById("random-no-providers-hint").style.display =
+    subscribedProviders.length === 0 ? "block" : "none";
   currentRandomPick = null;
 }
 
@@ -1050,6 +1074,12 @@ document.querySelectorAll("#random-duration-filter button").forEach(btn => {
   btn.addEventListener("click", () => {
     randomDurationFilter = btn.dataset.rduration ? parseInt(btn.dataset.rduration, 10) : null;
     document.querySelectorAll("#random-duration-filter button").forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
+document.querySelectorAll("#random-subscribed-filter button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    randomOnlySubscribed = btn.dataset.ronlysub === "1";
+    document.querySelectorAll("#random-subscribed-filter button").forEach(b => b.classList.toggle("active", b === btn));
   });
 });
 
