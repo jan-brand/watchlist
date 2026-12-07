@@ -2,9 +2,10 @@
 
 Each account is a row in the `User` table (see db.py), created via the
 `app.manage` CLI (no public self-registration). Login is username/password;
-a successful login creates a server-side session (in-memory, so a backend
-restart logs everyone out - the extension/web UI just show the login
-screen again, nothing is lost).
+a successful login creates a server-side session, persisted in the
+AuthSession table (see db.py) so a backend restart/redeploy doesn't log
+everyone out - only an actually expired (30-day) or explicitly logged-out
+session is rejected.
 
 A session can be presented back to the server two ways, both accepted by
 `get_current_user`:
@@ -23,11 +24,13 @@ import hmac
 import os
 import secrets
 import time
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import Cookie, Header, HTTPException
+from sqlmodel import select
 
-from .db import User, get_session
+from .db import AuthSession, User, get_session
 
 # Set AUTH_COOKIE_SECURE=false only for local testing over plain HTTP
 # (e.g. http://127.0.0.1:8000). Leave it at the default (true) in
@@ -39,17 +42,13 @@ SESSION_TTL_SECONDS = 30 * 24 * 3600  # 30 days
 
 _PBKDF2_ITERATIONS = 200_000
 
-# token -> {"user_id": int, "expiry": float}. In-memory by design: fine for
-# a small personal/family home service, and a restart simply logs everyone
-# out rather than silently keeping stale sessions valid forever.
-_sessions: dict[str, dict] = {}
-
 # Two-factor login is a two-step exchange: POST /api/login with a correct
 # password for a 2FA-enabled account doesn't issue a real session yet - it
 # issues one of these short-lived pending tokens instead, which the client
 # then has to exchange for a real session at POST /api/login/totp together
-# with a valid TOTP code. Also in-memory/ephemeral by design, same
-# reasoning as _sessions above.
+# with a valid TOTP code. Deliberately kept in-memory/ephemeral (unlike the
+# real sessions above, which are now DB-backed) - its 5-minute lifetime
+# makes "lost on restart" a non-issue, and it's not worth a DB round trip.
 _PENDING_2FA_TTL_SECONDS = 5 * 60
 _MAX_2FA_ATTEMPTS = 5
 _pending_2fa: dict[str, dict] = {}
@@ -78,27 +77,50 @@ def verify_password(password: str, stored_hash: str) -> bool:
 # ---------- Sessions ----------
 
 
+def _prune_expired(db) -> None:
+    """Opportunistically delete expired rows so this table doesn't grow
+    unbounded. Called on every new login rather than on a timer - cheap
+    enough for a home-use account count, and needs no background job.
+    """
+    expired = db.exec(select(AuthSession).where(AuthSession.expiry < datetime.utcnow())).all()
+    for row in expired:
+        db.delete(row)
+    if expired:
+        db.commit()
+
+
 def create_session(user_id: int) -> str:
     token = secrets.token_urlsafe(32)
-    _sessions[token] = {"user_id": user_id, "expiry": time.time() + SESSION_TTL_SECONDS}
+    expiry = datetime.utcnow() + timedelta(seconds=SESSION_TTL_SECONDS)
+    with get_session() as db:
+        _prune_expired(db)
+        db.add(AuthSession(token=token, user_id=user_id, expiry=expiry))
+        db.commit()
     return token
 
 
 def destroy_session(token: Optional[str]) -> None:
-    if token:
-        _sessions.pop(token, None)
+    if not token:
+        return
+    with get_session() as db:
+        row = db.get(AuthSession, token)
+        if row:
+            db.delete(row)
+            db.commit()
 
 
 def _resolve_user_id(token: Optional[str]) -> Optional[int]:
     if not token:
         return None
-    session = _sessions.get(token)
-    if not session:
-        return None
-    if session["expiry"] < time.time():
-        _sessions.pop(token, None)
-        return None
-    return session["user_id"]
+    with get_session() as db:
+        row = db.get(AuthSession, token)
+        if not row:
+            return None
+        if row.expiry < datetime.utcnow():
+            db.delete(row)
+            db.commit()
+            return None
+        return row.user_id
 
 
 # ---------- Pending two-factor login exchange ----------

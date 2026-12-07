@@ -140,6 +140,18 @@ class Suggestion(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class AuthSession(SQLModel, table=True):
+    """A logged-in web/extension session token (see app/auth.py). Persisted
+    in the DB rather than kept in memory, so a backend restart/redeploy
+    (e.g. `docker compose up -d --build`) doesn't force everyone to log
+    back in - that would defeat the point of a 30-day session.
+    """
+
+    token: str = Field(primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    expiry: datetime
+
+
 def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict) -> None:
     """Add any of `columns` (name -> SQLite type clause) that don't already
     exist on `table`, if the table itself exists. Lets older databases pick

@@ -182,10 +182,11 @@ sich am Backend-Port etwas aendert.
   alles stimmt**: meistens wurde Schritt 6 (Konto anlegen) noch nicht
   ausgefuehrt. Pruefen mit
   `docker compose exec watchlist python -m app.manage list-users`.
-- **Alle Konten ploetzlich ausgeloggt**: Sessions liegen im Arbeitsspeicher
-  des Backend-Containers - ein Neustart (z.B. nach `docker compose up -d
-  --build` bei einem Update) loggt alle aus. Keine Daten gehen verloren,
-  einfach neu einloggen.
+- **Alle Konten ploetzlich ausgeloggt**: Sessions sind in der Datenbank
+  gespeichert und ueberleben einen Neustart/Update (`docker compose up -d
+  --build`). Passiert es trotzdem, wurde entweder die 30-Tage-Session
+  faellig oder die Datenbankdatei (`./data`-Volume) ist weg/neu - pruefen,
+  ob das Volume noch existiert (`docker volume ls`).
 - **`address already in use` beim Container-Start**: ein anderer Prozess
   belegt schon den Port. Pruefen mit `sudo ss -tlnp | grep <port>`. Der
   Watchlist-Container selbst braucht nur `127.0.0.1:8000` frei - falls das
