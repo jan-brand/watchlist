@@ -90,6 +90,10 @@
      diesen Gruppen (.card-body gap). */
   .card-header { display: flex; flex-direction: column; gap: var(--mq-space-xs); }
   .card-title { font-weight: 600; font-size: 0.95rem; }
+  /* Titel als Link (Google-Suche) - optisch weiterhin wie normaler Text,
+     Hinweis auf Klickbarkeit erst beim Hover statt staendig blau/unterstrichen. */
+  .card-title-link { color: var(--text); text-decoration: none; }
+  .card-title-link:hover { text-decoration: underline; color: var(--mq-accent); }
   .card-meta { color: var(--muted); font-size: 0.8rem; }
 
   /* Popover mit den selteneren Aktionen (Notizen, Trailer, Aehnliche Titel,
@@ -121,9 +125,10 @@
   .popover-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .popover-footer { border-top: 1px solid var(--mq-border); padding-top: 0.6rem; margin-top: 0.1rem; }
   .badge {
-    display: inline-block; background: #2a2e37; color: var(--text);
+    display: inline-block; background: #2a2e37; color: var(--text); text-decoration: none;
     padding: 0.15rem 0.5rem; border-radius: var(--mq-radius-pill); font-size: 0.75rem; margin: 0.1rem 0.2rem 0.1rem 0;
   }
+  a.badge:hover { filter: brightness(1.15); }
   .badge.flatrate { background: var(--mq-success-bg); color: var(--mq-success-text); }
   .badge.none { background: var(--mq-danger-bg); color: var(--mq-danger-text); }
   .badge.subscribed { background: var(--mq-success-text); color: var(--mq-on-accent); font-weight: 700; }
@@ -669,7 +674,34 @@ async function refreshSuggestionBadge() {
 
 // ---------- Watchlist ----------
 
-function providerBadges(providers) {
+// Verlinkt einen Anbieter-Badge direkt zur Such-/Titelseite des jeweiligen
+// Streaming-Diensts. TMDb liefert Anbieternamen oft mit Zusatz (z.B.
+// "HBO Max Amazon Channel" fuer ueber Amazon-Channel abonniertes Max, oder
+// "Netflix Standard with Ads") - daher ein Teilstring-Abgleich statt
+// exakter Namen. "amazon" wird zuerst geprueft, weil Inhalte ueber einen
+// Amazon-Channel tatsaechlich im Amazon/Prime-Video-Interface laufen,
+// auch wenn der Markenname eines anderen Diensts im Badge steht.
+// Unbekannte Anbieter landen in einer Google-Suche nach Titel + Anbieter -
+// funktioniert immer, auch wenn kein Deep Link bekannt ist.
+function providerSearchUrl(providerName, item) {
+  const titleQuery = `${item.title}${item.year ? " " + item.year : ""}`;
+  const q = encodeURIComponent(titleQuery);
+  const name = providerName.toLowerCase();
+  if (name.includes("amazon")) return `https://www.amazon.de/gp/video/search?phrase=${q}`;
+  if (name.includes("netflix")) return `https://www.netflix.com/search?q=${q}`;
+  if (name.includes("disney")) return `https://www.disneyplus.com/search/${q}`;
+  if (name.includes("max") || name.includes("hbo")) return `https://www.max.com/search?q=${q}`;
+  if (name.includes("paramount")) return `https://www.paramountplus.com/search?q=${q}`;
+  if (name.includes("apple")) return `https://tv.apple.com/search/${q}`;
+  if (name.includes("joyn")) return `https://www.joyn.de/search?q=${q}`;
+  if (name.includes("pluto")) return `https://pluto.tv/de/search/details?q=${q}`;
+  if (name.includes("sky") || name.includes("wow")) return `https://www.wowtv.de/suche?q=${q}`;
+  if (name.includes("rtl")) return `https://www.rtlplus.com/suche?q=${q}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(titleQuery + " " + providerName + " stream")}`;
+}
+
+function providerBadges(item) {
+  const providers = item.providers;
   if (!providers || providers.available === false) {
     return '<span class="badge none">Nicht verfuegbar</span>';
   }
@@ -679,8 +711,13 @@ function providerBadges(providers) {
   }
   return all.map(p => {
     const mine = subscribedProviders.includes(p.name);
-    return `<span class="badge ${mine ? "subscribed" : "flatrate"}">${p.name}</span>`;
+    const url = providerSearchUrl(p.name, item);
+    return `<a class="badge ${mine ? "subscribed" : "flatrate"}" href="${url}" target="_blank" rel="noopener" title="${p.name} oeffnen und nach &quot;${titleQuery(item)}&quot; suchen">${p.name}</a>`;
   }).join("");
+}
+
+function titleQuery(item) {
+  return `${item.title}${item.year ? ` (${item.year})` : ""}`;
 }
 
 function starRow(itemId, rating) {
@@ -866,7 +903,7 @@ function renderCard(item) {
       </div>
       <div class="card-body">
         <div class="card-header">
-          <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
+          <a class="card-title card-title-link" href="https://www.google.com/search?q=${encodeURIComponent(titleQuery(item))}" target="_blank" rel="noopener" title="Bei Google nach &quot;${titleQuery(item)}&quot; suchen">${item.title}${item.year ? ` (${item.year})` : ""}</a>
           <div class="card-meta">${metaLine(item)}</div>
           ${releaseHint(item)}
           <div>${genreBadges(item.genres)}</div>
@@ -874,7 +911,7 @@ function renderCard(item) {
         <div class="status-row">${statusButtons}</div>
         <div class="mq-field-group">
           <div class="mq-label">Verfuegbar bei</div>
-          <div>${providerBadges(item.providers)}</div>
+          <div>${providerBadges(item)}</div>
         </div>
         ${episodeRow(item)}
         ${starRow(item.id, item.rating || 0)}
@@ -980,6 +1017,10 @@ function attachCardHandlers() {
     card.addEventListener("click", (e) => {
       if (e.target.closest(".card-popover")) return;
       if (e.target.closest(".status-btn, .stars, .episode-stepper")) return;
+      // Titel (Google-Suche) und Anbieter-Badges (Deep Link zum Dienst)
+      // sind eigene Links mit eigenem Ziel - sollen nur navigieren, nicht
+      // zusaetzlich die Popover oeffnen.
+      if (e.target.closest("a")) return;
       openPopover(card);
     });
     card.addEventListener("keydown", (e) => {
