@@ -43,11 +43,21 @@ h1 { font-size: 32px; margin: 20px 0; }
 .genre-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
 .genre-chips button { font-weight: 400; padding: 5px 10px; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
 .card { border: 1px solid #1A1812; border-radius: 4px; background: #FFFEFC; overflow: hidden; display: flex; flex-direction: column; }
-.poster { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: #E0DCD1; }
-.poster-placeholder { aspect-ratio: 2/3; background: #E0DCD1; display: flex; align-items: center; justify-content: center; font-size: 40px; }
-.card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.card-main { display: flex; flex-direction: row; align-items: stretch; }
+.poster { width: 110px; flex-shrink: 0; aspect-ratio: 2/3; object-fit: cover; display: block; background: #E0DCD1; }
+.poster-placeholder { width: 110px; flex-shrink: 0; aspect-ratio: 2/3; background: #E0DCD1; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.card-body { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.details { padding: 10px 16px 16px; }
+
+.card.search-result { flex-direction: row; }
+
+@media (max-width: 480px) {
+  .grid { grid-template-columns: 1fr; }
+  .card-main, .card.search-result { flex-direction: column; }
+  .poster, .poster-placeholder { width: 100%; }
+}
 .card .title { font-weight: 700; font-size: 17px; line-height: 1.25; }
 .card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #6B6758; }
 .card .providers { font-size: 11px; color: #A3281F; font-family: 'IBM Plex Mono', monospace; }

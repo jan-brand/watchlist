@@ -112,12 +112,13 @@ export function ItemCard({
 
   return (
     <div className="card">
-      {item.poster_url ? (
-        <img className="poster" src={item.poster_url} alt="" loading="lazy" />
-      ) : (
-        <div className="poster-placeholder" aria-hidden="true">{item.media_type === 'movie' ? '\u{1F3AC}' : '\u{1F4FA}'}</div>
-      )}
-      <div className="card-body">
+      <div className="card-main">
+        {item.poster_url ? (
+          <img className="poster" src={item.poster_url} alt="" loading="lazy" />
+        ) : (
+          <div className="poster-placeholder" aria-hidden="true">{item.media_type === 'movie' ? '\u{1F3AC}' : '\u{1F4FA}'}</div>
+        )}
+        <div className="card-body">
         <div className="title">{item.title}{item.year ? ` (${item.year})` : ''}</div>
         <div className="meta">
           {item.media_type === 'movie' ? 'Film' : 'Serie'}
@@ -142,6 +143,8 @@ export function ItemCard({
         <button type="button" className="ghost toggle-details" onClick={() => setOpen((v) => !v)}>
           {open ? 'Details ausblenden' : 'Details'}
         </button>
+        </div>
+      </div>
 
         {open && (
           <div className="details">
@@ -241,7 +244,6 @@ export function ItemCard({
             {error && <p className="error">{error}</p>}
           </div>
         )}
-      </div>
     </div>
   );
 }
