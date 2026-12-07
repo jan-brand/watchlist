@@ -4,6 +4,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { WatchlistView } from './components/WatchlistView';
 import { RandomPicker } from './components/RandomPicker';
 import { SettingsView } from './components/SettingsView';
+import { ThemeToggle } from './components/ThemeToggle';
 import './App.css';
 
 type Tab = 'watchlist' | 'random' | 'settings';
@@ -29,6 +30,7 @@ function AppShell() {
         </nav>
         <div className="who">
           {username}
+          <ThemeToggle />
           <button type="button" onClick={() => void logout()}>Abmelden</button>
         </div>
       </header>

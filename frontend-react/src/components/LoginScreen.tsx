@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthContext';
 import { ApiError } from '../api';
+import { ThemeToggle } from './ThemeToggle';
 
 export function LoginScreen() {
   const { login, loginTotp } = useAuth();
@@ -57,6 +58,7 @@ export function LoginScreen() {
 
   return (
     <div className="login-screen">
+      <div className="login-theme-toggle"><ThemeToggle /></div>
       <form onSubmit={handleLogin}>
         <h1>Marquee</h1>
         <label htmlFor="username">Benutzername</label>
