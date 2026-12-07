@@ -60,7 +60,7 @@ export function LoginScreen() {
     <div className="login-screen">
       <div className="login-theme-toggle"><ThemeToggle /></div>
       <form onSubmit={handleLogin}>
-        <h1>Marquee</h1>
+        <h1>Popcornliste</h1>
         <label htmlFor="username">Benutzername</label>
         <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
         <label htmlFor="password">Passwort</label>

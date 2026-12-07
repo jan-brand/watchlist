@@ -1,4 +1,9 @@
-# Watchlist Home Service
+# Popcornliste
+
+Markenname des Services: **Popcornliste**. Dieses Dokument beschreibt weiterhin
+den technischen Aufbau (Repos, Code, Variablen heissen intern weiterhin
+"Watchlist") - der Name, den Nutzer in der Web-App, der Firefox-Erweiterung
+und im Login sehen, ist Popcornliste.
 
 Ein selbstgehosteter Service fuer Film-/Serien-Watchlists mit automatischer
 Streaming-Verfuegbarkeitspruefung (Netflix, Prime, Disney+, ...) fuer Deutschland,

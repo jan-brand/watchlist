@@ -37,7 +37,7 @@ function ProvidersSection() {
   return (
     <section className="settings-section">
       <h2>Abonnierte Streaming-Dienste</h2>
-      <p>Wird genutzt, um in der Watchlist hervorzuheben, was du schon abonniert hast.</p>
+      <p>Wird genutzt, um in der Popcornliste hervorzuheben, was du schon abonniert hast.</p>
       <div className="provider-checks">
         {known.map((name) => (
           <label key={name} className="checkbox">
@@ -108,7 +108,7 @@ function NotificationsSection() {
             setNtfyTopic(e.target.value);
             setSaved(false);
           }}
-          placeholder="z.B. mein-watchlist-xyz"
+          placeholder="z.B. meine-popcornliste-xyz"
         />
       </label>
       <button type="button" onClick={() => void save()}>Speichern</button>

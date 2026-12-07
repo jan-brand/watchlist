@@ -370,7 +370,7 @@ export function ItemCard({
                         <div className="card-body">
                           <div className="title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
                           {r.in_watchlist ? (
-                            <button type="button" className="add-button added" disabled>Bereits in der Watchlist</button>
+                            <button type="button" className="add-button added" disabled>Bereits in der Popcornliste</button>
                           ) : (
                             <button type="button" className="add-button" onClick={() => void addSimilar(r)}>Hinzufuegen</button>
                           )}

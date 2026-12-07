@@ -86,7 +86,7 @@ export function SuggestionsInbox({ onCountChange }: { onCountChange?: (count: nu
               />
               <div className="detail-actions">
                 <button type="button" disabled={busyId === s.id} onClick={() => void accept(s.id)}>
-                  Zur Watchlist hinzufuegen
+                  Zur Popcornliste hinzufuegen
                 </button>
                 <button type="button" className="remove" disabled={busyId === s.id} onClick={() => void dismiss(s.id)}>
                   Ablehnen

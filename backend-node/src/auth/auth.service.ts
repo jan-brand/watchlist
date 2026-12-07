@@ -150,6 +150,6 @@ export class AuthService {
   }
 
   totpUri(secret: string, username: string): string {
-    return generateURI({ issuer: 'Marquee Watchlist', label: username, secret });
+    return generateURI({ issuer: 'Popcornliste', label: username, secret });
   }
 }

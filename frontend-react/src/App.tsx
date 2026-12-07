@@ -24,10 +24,10 @@ function AppShell() {
   return (
     <div className="app-shell">
       <header>
-        <div className="brand">Marquee</div>
+        <div className="brand">Popcornliste</div>
         <nav className="main-nav">
           <button type="button" className={tab === 'watchlist' ? 'active' : ''} onClick={() => setTab('watchlist')}>
-            Watchlist
+            Popcornliste
           </button>
           <button type="button" className={tab === 'add' ? 'active' : ''} onClick={() => setTab('add')}>
             Hinzufügen

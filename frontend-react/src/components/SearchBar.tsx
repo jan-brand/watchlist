@@ -66,11 +66,11 @@ export function SearchBar({ onAdded }: { onAdded?: () => void }) {
                 <div className="meta">{r.media_type === 'movie' ? 'Film' : 'Serie'}</div>
                 {r.in_watchlist ? (
                   <button type="button" className="add-button added" disabled>
-                    Bereits in der Watchlist
+                    Bereits in der Popcornliste
                   </button>
                 ) : (
                   <button type="button" className="add-button" disabled={busyId === r.tmdb_id} onClick={() => void add(r)}>
-                    {busyId === r.tmdb_id ? 'Fuege hinzu...' : 'Zur Watchlist hinzufuegen'}
+                    {busyId === r.tmdb_id ? 'Fuege hinzu...' : 'Zur Popcornliste hinzufuegen'}
                   </button>
                 )}
               </div>

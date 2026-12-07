@@ -83,12 +83,12 @@ function renderResult(item) {
   div.appendChild(top);
   div.appendChild(btn);
 
-  // Der Server markiert Treffer, die schon auf der eigenen Watchlist
+  // Der Server markiert Treffer, die schon auf der eigenen Popcornliste
   // stehen (/api/search liefert in_watchlist mit) - dann gleich als
   // erledigt anzeigen statt einen klickbaren Button zu rendern, der eh nur
   // denselben, schon vorhandenen Eintrag zurueckgeben wuerde.
   if (item.in_watchlist) {
-    btn.textContent = "Bereits in der Watchlist";
+    btn.textContent = "Bereits in der Popcornliste";
     btn.classList.add("added");
     btn.disabled = true;
     return div;

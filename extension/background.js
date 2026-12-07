@@ -1,5 +1,5 @@
 // Background script: adds a right-click context-menu entry on desktop
-// Firefox ("<Auswahl> zur Watchlist suchen") so you can select a title on
+// Firefox ("<Auswahl> fuer Popcornliste suchen") so you can select a title on
 // any page and jump straight into the popup's search prefilled with it.
 //
 // Firefox for Android has no right-click / context-menu surface, so this is
@@ -14,7 +14,7 @@ if (browserApi.contextMenus) {
   try {
     browserApi.contextMenus.create({
       id: "add-selection-to-watchlist",
-      title: 'Nach "%s" fuer Watchlist suchen',
+      title: 'Nach "%s" fuer Popcornliste suchen',
       contexts: ["selection"],
     });
   } catch (e) {

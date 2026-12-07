@@ -94,15 +94,15 @@ export function WatchlistView() {
         <a className="export-link" href={api.exportUrl('json', scope)}>JSON</a>
       </div>
 
-      <h1>{scope === 'mine' ? 'Meine Watchlist' : 'Geteilte Watchlist'}</h1>
+      <h1>{scope === 'mine' ? 'Meine Popcornliste' : 'Geteilte Popcornliste'}</h1>
 
       <input
         type="search"
         className="watchlist-search"
-        placeholder="In der Watchlist suchen..."
+        placeholder="In der Popcornliste suchen..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        aria-label="In der Watchlist suchen"
+        aria-label="In der Popcornliste suchen"
       />
 
       <div className="filter-row">

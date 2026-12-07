@@ -1,7 +1,7 @@
 // Folgt standardmaessig der Systemeinstellung (siehe prefers-color-scheme
 // in App.css); ein expliziter Klick auf den Umschalter ueberschreibt das
 // dauerhaft (gemerkt in localStorage) bis zum naechsten Klick.
-const STORAGE_KEY = 'marquee-theme';
+const STORAGE_KEY = 'popcornliste-theme';
 
 export type Theme = 'light' | 'dark';
 
