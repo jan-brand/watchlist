@@ -64,7 +64,7 @@ export function SearchBar({ onAdded }: { onAdded: () => void }) {
               <div className="card-body">
                 <div className="title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
                 <div className="meta">{r.media_type === 'movie' ? 'Film' : 'Serie'}</div>
-                <button type="button" disabled={busyId === r.tmdb_id} onClick={() => void add(r)}>
+                <button type="button" className="add-button" disabled={busyId === r.tmdb_id} onClick={() => void add(r)}>
                   {busyId === r.tmdb_id ? 'Fuege hinzu...' : 'Zur Watchlist hinzufuegen'}
                 </button>
               </div>

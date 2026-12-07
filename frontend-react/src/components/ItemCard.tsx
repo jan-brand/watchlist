@@ -363,7 +363,7 @@ export function ItemCard({
                         {r.poster_url ? <img className="poster" src={r.poster_url} alt="" /> : null}
                         <div className="card-body">
                           <div className="title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
-                          <button type="button" onClick={() => void addSimilar(r)}>Hinzufuegen</button>
+                          <button type="button" className="add-button" onClick={() => void addSimilar(r)}>Hinzufuegen</button>
                         </div>
                       </div>
                     ))}

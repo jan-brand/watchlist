@@ -101,6 +101,9 @@ h1 { font-size: 32px; margin: 20px 0; }
 .card-body { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 
 .card.search-result { flex-direction: row; }
+.add-button { align-self: flex-start; font-size: 11px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink); }
+.add-button:hover { border-color: var(--ink); }
+.add-button:disabled { opacity: 0.6; cursor: default; }
 
 @media (max-width: 480px) {
   .grid { grid-template-columns: 1fr; }
