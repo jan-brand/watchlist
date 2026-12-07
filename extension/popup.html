@@ -3,46 +3,47 @@
 <head>
 <meta charset="UTF-8" />
 <title>Watchlist</title>
+<link rel="stylesheet" href="marquee.css" />
 <style>
   body {
     width: 320px;
     max-width: 92vw;
     font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-    background: #0f1115;
-    color: #e8eaed;
+    background: var(--mq-bg);
+    color: var(--mq-text);
     margin: 0;
     padding: 0.75rem;
   }
   h2 { font-size: 0.95rem; margin: 0 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
-  #not-configured { color: #f5a0a0; font-size: 0.85rem; }
-  #not-configured a { color: #6ea8fe; }
+  #not-configured { color: var(--mq-danger-text); font-size: 0.85rem; }
+  #not-configured a { color: var(--mq-accent); }
   .search-row { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
   input[type=text], input[type=password] {
-    flex: 1; background: #1a1d24; border: 1px solid #2a2e37; color: #e8eaed;
-    padding: 0.4rem 0.6rem; border-radius: 8px; font-size: 0.9rem; width: 100%;
+    flex: 1; background: var(--mq-card); border: 1px solid var(--mq-border); color: var(--mq-text);
+    padding: 0.4rem 0.6rem; border-radius: var(--mq-radius-md); font-size: 0.9rem; width: 100%;
   }
   button {
-    background: #6ea8fe; color: #0f1115; border: none; padding: 0.4rem 0.7rem;
-    border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    background: var(--mq-accent); color: var(--mq-on-accent); border: none; padding: 0.4rem 0.7rem;
+    border-radius: var(--mq-radius-md); font-weight: 600; cursor: pointer; font-size: 0.85rem;
   }
-  button.secondary { background: #2a2e37; color: #e8eaed; }
+  button.secondary { background: var(--mq-border); color: var(--mq-text); }
   #results { display: flex; flex-direction: column; gap: 0.4rem; max-height: 360px; overflow-y: auto; }
   .result {
-    display: flex; gap: 0.5rem; background: #1a1d24; border-radius: 8px; padding: 0.4rem;
+    display: flex; gap: 0.5rem; background: var(--mq-card); border-radius: var(--mq-radius-md); padding: 0.4rem;
     align-items: center;
   }
-  .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
+  .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--mq-border); flex-shrink: 0; }
   .result .meta { flex: 1; min-width: 0; }
   .result .title { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .result .sub { font-size: 0.75rem; color: #9aa0a6; }
+  .result .sub { font-size: 0.75rem; color: var(--mq-muted); }
   .result button { flex-shrink: 0; font-size: 0.75rem; padding: 0.3rem 0.5rem; }
-  .result button.added { background: #2a2e37; color: #8fd98f; cursor: default; }
-  #status { font-size: 0.8rem; color: #9aa0a6; margin-top: 0.4rem; min-height: 1.1em; }
-  #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: #6ea8fe; font-size: 0.8rem; }
+  .result button.added { background: var(--mq-border); color: var(--mq-success-text); cursor: default; }
+  #status { font-size: 0.8rem; color: var(--mq-muted); margin-top: 0.4rem; min-height: 1.1em; }
+  #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: var(--mq-accent); font-size: 0.8rem; }
   #login-form, #totp-form { display: flex; flex-direction: column; gap: 0.5rem; }
-  #login-error, #totp-error { color: #f5a0a0; font-size: 0.8rem; min-height: 1.1em; }
-  #current-user { font-size: 0.75rem; color: #9aa0a6; font-weight: normal; }
-  #logout-link { color: #9aa0a6; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+  #login-error, #totp-error { color: var(--mq-danger-text); font-size: 0.8rem; min-height: 1.1em; }
+  #current-user { font-size: 0.75rem; color: var(--mq-muted); font-weight: normal; }
+  #logout-link { color: var(--mq-muted); font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
 </style>
 </head>
 <body>

@@ -1,0 +1,117 @@
+/* Marquee - das Design System der Watchlist-App.
+ *
+ * Tokens (Farben, Abstand, Radius, Bewegung) plus die Basis-Zustaende, die
+ * vorher komplett gefehlt haben: Focus-Ring, Hover-/Active-Feedback,
+ * konsistente Transitions. Wird von der Web-UI (index.html, public.html)
+ * und der Firefox-Erweiterung (popup.html, options.html) eingebunden -
+ * aenderungen hier wirken auf alle vier Oberflaechen gleichzeitig.
+ *
+ * Seiten-eigene Variablen (--bg, --card, --accent, --text, --muted) bleiben
+ * als Alias auf die --mq-*-Tokens bestehen, damit bestehendes CSS nicht
+ * ueberall einzeln angefasst werden musste - neue Styles sollten direkt
+ * --mq-* verwenden.
+ */
+
+:root {
+  /* ---- Farben ---- */
+  --mq-bg: #0f1115;
+  --mq-card: #1a1d24;
+  --mq-sunken: #0b0d11;
+  --mq-border: #2a2e37;
+
+  --mq-text: #e8eaed;
+  --mq-muted: #9aa0a6;
+
+  --mq-accent: #6ea8fe;
+  --mq-accent-hover: #8fbcff;
+  --mq-accent-active: #5b93e0;
+  --mq-on-accent: #0f1115;
+
+  --mq-success-bg: #1e4620;
+  --mq-success-text: #8fd98f;
+  --mq-danger-bg: #442222;
+  --mq-danger-text: #f5a0a0;
+  --mq-danger-fill: #c0392b;
+  --mq-warning-bg: #453a10;
+  --mq-warning-text: #f5c518;
+  --mq-info-bg: #2e2a40;
+  --mq-info-text: #c7b8f5;
+
+  /* ---- Abstand (4px-Basis) ---- */
+  --mq-space-xs: 0.25rem;
+  --mq-space-sm: 0.5rem;
+  --mq-space-md: 0.75rem;
+  --mq-space-lg: 1rem;
+  --mq-space-xl: 1.5rem;
+  --mq-space-xxl: 2rem;
+
+  /* ---- Radius ---- */
+  --mq-radius-sm: 6px;
+  --mq-radius-md: 8px;
+  --mq-radius-lg: 12px;
+  --mq-radius-pill: 999px;
+
+  /* ---- Bewegung ---- */
+  --mq-dur-fast: 120ms;
+  --mq-dur-base: 180ms;
+  --mq-ease: ease;
+
+  /* ---- Focus ---- */
+  --mq-focus-ring: 0 0 0 3px rgba(110, 168, 254, 0.35);
+
+  /* ---- Kompatibilitaets-Alias fuer bestehendes Seiten-CSS ---- */
+  --bg: var(--mq-bg);
+  --card: var(--mq-card);
+  --accent: var(--mq-accent);
+  --text: var(--mq-text);
+  --muted: var(--mq-muted);
+}
+
+/* ---- Globale interaktive Zustaende ---- */
+
+/* Vorher: kein einziges Element im Code hatte einen sichtbaren Fokus-Indikator -
+ * fuer Tastaturnutzung unbrauchbar. Jetzt ueberall ein konsistenter Glow. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--mq-focus-ring);
+}
+
+button,
+input,
+select,
+textarea,
+a {
+  transition:
+    background-color var(--mq-dur-base) var(--mq-ease),
+    color var(--mq-dur-base) var(--mq-ease),
+    border-color var(--mq-dur-base) var(--mq-ease),
+    box-shadow var(--mq-dur-base) var(--mq-ease),
+    filter var(--mq-dur-fast) var(--mq-ease),
+    opacity var(--mq-dur-base) var(--mq-ease);
+}
+
+button {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+button:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--mq-accent);
+}
