@@ -113,9 +113,17 @@ async function doSearch() {
   }
 }
 
+// Set when a password check succeeds but the account also has 2FA enabled
+// (POST /api/login then returns requires_totp instead of a token) - holds
+// the short-lived pending_token until it's exchanged for a real session
+// via POST /api/login/totp, or the popup is closed (nothing to persist:
+// the user just logs in again next time).
+let pendingTotpToken = null;
+
 function showState(state) {
   document.getElementById("not-configured").style.display = state === "not-configured" ? "block" : "none";
   document.getElementById("login-form").style.display = state === "login" ? "flex" : "none";
+  document.getElementById("totp-form").style.display = state === "totp" ? "flex" : "none";
   document.getElementById("main").style.display = state === "main" ? "block" : "none";
 }
 
@@ -126,12 +134,43 @@ async function doLogin() {
   errEl.textContent = "";
   try {
     const result = await apiFetch("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
-    await browserApi.storage.local.set({ token: result.token, username: result.username });
     document.getElementById("login-password").value = "";
+    if (result.requires_totp) {
+      pendingTotpToken = result.pending_token;
+      document.getElementById("totp-code").value = "";
+      document.getElementById("totp-error").textContent = "";
+      showState("totp");
+      document.getElementById("totp-code").focus();
+      return;
+    }
+    await browserApi.storage.local.set({ token: result.token, username: result.username });
     await enterMain(result.username);
   } catch (e) {
     errEl.textContent = e.message || "Login fehlgeschlagen.";
   }
+}
+
+async function doLoginTotp() {
+  const code = document.getElementById("totp-code").value.trim();
+  const errEl = document.getElementById("totp-error");
+  errEl.textContent = "";
+  try {
+    const result = await apiFetch("/api/login/totp", {
+      method: "POST",
+      body: JSON.stringify({ pending_token: pendingTotpToken, code }),
+    });
+    pendingTotpToken = null;
+    await browserApi.storage.local.set({ token: result.token, username: result.username });
+    await enterMain(result.username);
+  } catch (e) {
+    errEl.textContent = e.message || "Code falsch.";
+  }
+}
+
+function backToLoginFromTotp() {
+  pendingTotpToken = null;
+  document.getElementById("totp-error").textContent = "";
+  showState("login");
 }
 
 async function doLogout() {
@@ -140,6 +179,7 @@ async function doLogout() {
   } catch (e) {
     // ignore network errors on logout - we clear the local token regardless
   }
+  pendingTotpToken = null;
   await browserApi.storage.local.remove(["token", "username"]);
   showState("login");
 }
@@ -195,6 +235,11 @@ document.getElementById("login-password").addEventListener("keydown", (e) => {
 });
 document.getElementById("login-username").addEventListener("keydown", (e) => {
   if (e.key === "Enter") doLogin();
+});
+document.getElementById("totp-btn").addEventListener("click", doLoginTotp);
+document.getElementById("totp-back-btn").addEventListener("click", backToLoginFromTotp);
+document.getElementById("totp-code").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLoginTotp();
 });
 document.getElementById("logout-link").addEventListener("click", doLogout);
 document.getElementById("search-btn").addEventListener("click", doSearch);

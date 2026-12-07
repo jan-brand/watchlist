@@ -39,8 +39,8 @@
   .result button.added { background: #2a2e37; color: #8fd98f; cursor: default; }
   #status { font-size: 0.8rem; color: #9aa0a6; margin-top: 0.4rem; min-height: 1.1em; }
   #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; color: #6ea8fe; font-size: 0.8rem; }
-  #login-form { display: flex; flex-direction: column; gap: 0.5rem; }
-  #login-error { color: #f5a0a0; font-size: 0.8rem; min-height: 1.1em; }
+  #login-form, #totp-form { display: flex; flex-direction: column; gap: 0.5rem; }
+  #login-error, #totp-error { color: #f5a0a0; font-size: 0.8rem; min-height: 1.1em; }
   #current-user { font-size: 0.75rem; color: #9aa0a6; font-weight: normal; }
   #logout-link { color: #9aa0a6; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
 </style>
@@ -58,6 +58,15 @@
     <input type="password" id="login-password" placeholder="Passwort" autocomplete="current-password" />
     <button id="login-btn">Einloggen</button>
     <div id="login-error"></div>
+  </div>
+
+  <!-- State 2b: backend configured, password OK, 2FA code needed -->
+  <div id="totp-form" style="display:none">
+    <h2>🎬 Zwei-Faktor-Code</h2>
+    <input type="text" id="totp-code" placeholder="123456" autocomplete="one-time-code" inputmode="numeric" maxlength="6" />
+    <button id="totp-btn">Bestaetigen</button>
+    <button class="secondary" id="totp-back-btn">Zurueck</button>
+    <div id="totp-error"></div>
   </div>
 
   <!-- State 3: logged in -->

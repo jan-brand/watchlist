@@ -152,9 +152,14 @@
   }
   #login-screen h1 { text-align: center; }
   #login-screen input { width: 100%; }
+  .login-step { display: flex; flex-direction: column; gap: 0.8rem; }
   #login-error { color: #f5a0a0; font-size: 0.85rem; min-height: 1.2em; }
   #app { display: none; }
   #topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+
+  /* Meine Liste / Gemeinsame Liste scope toggle */
+  #scope-tabs button { background: #2a2e37; color: var(--text); }
+  #scope-tabs button.active { background: var(--accent); color: #0f1115; }
 </style>
 </head>
 <body>
@@ -162,9 +167,17 @@
 <!-- Login screen: shown until /api/me confirms a valid session cookie -->
 <div id="login-screen">
   <h1>🎬 Watchlist Login</h1>
-  <input id="login-username" placeholder="Benutzername" autocomplete="username" />
-  <input id="login-password" type="password" placeholder="Passwort" autocomplete="current-password" />
-  <button id="login-btn">Einloggen</button>
+  <div id="login-step-password" class="login-step">
+    <input id="login-username" placeholder="Benutzername" autocomplete="username" />
+    <input id="login-password" type="password" placeholder="Passwort" autocomplete="current-password" />
+    <button id="login-btn">Einloggen</button>
+  </div>
+  <div id="login-step-totp" class="login-step" style="display:none">
+    <div class="sub" style="margin-bottom:0;">Code aus deiner Authenticator-App eingeben</div>
+    <input id="login-totp-code" placeholder="123456" autocomplete="one-time-code" inputmode="numeric" maxlength="6" />
+    <button id="login-totp-btn">Bestaetigen</button>
+    <button class="secondary" id="login-totp-back">Zurueck</button>
+  </div>
   <div id="login-error"></div>
 </div>
 
@@ -187,9 +200,18 @@
   <div id="view-watchlist" class="view active">
     <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Mit "In gaengigen Laendern pruefen" wird pro Eintrag in einem Rutsch nachgesehen, ob ein Streaming-Dienst den Titel in den gaengigen VPN-Laendern (DE, AT, CH, USA, UK, FR, ES, IT, NL, CA, SE, PL) anbietet - praktisch, um zu sehen, wohin man das VPN umstellen muesste. Fuer exotischere Laender gibt es zusaetzlich die manuelle Einzelabfrage. Abonnierte Dienste sind hervorgehoben.</div>
 
-    <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:420px;">
+    <div id="scope-tabs" class="toolbar-row">
+      <button data-scope="mine" class="active">Meine Liste</button>
+      <button data-scope="shared">Gemeinsame Liste</button>
+    </div>
+
+    <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:520px;">
       <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
       <button onclick="doSearch()">Suchen</button>
+      <select id="add-destination" title="Wohin neue Funde hinzugefuegt werden">
+        <option value="mine">Meine Liste</option>
+        <option value="shared">Gemeinsame Liste</option>
+      </select>
     </div>
     <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
 
@@ -202,8 +224,8 @@
         <option value="year_desc">Jahr (neu zuerst)</option>
       </select>
       <span style="flex:1"></span>
-      <a class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=csv">Export (CSV)</a>
-      <a class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=json">Export (JSON)</a>
+      <a id="export-csv-link" class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=csv&scope=mine">Export (CSV)</a>
+      <a id="export-json-link" class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:8px; font-weight:600; font-size:0.85rem; background:#2a2e37; color:var(--text);" href="/api/watchlist/export?format=json&scope=mine">Export (JSON)</a>
     </div>
 
     <div id="random-pick-panel">
@@ -262,6 +284,58 @@
       <button id="save-notifications">Speichern</button>
       <span id="notifications-saved" style="display:none" class="card-meta">Gespeichert ✓</span>
     </div>
+
+    <div class="settings-section">
+      <h2>Oeffentlicher Lese-Link</h2>
+      <div class="sub">Ein Link, ueber den jeder (ohne Konto) deine persoenliche Liste lesen kann - nur zum Anschauen, ohne Notizen und ohne die gemeinsame Liste.</div>
+      <div id="public-share-disabled">
+        <button id="enable-public-share">Link aktivieren</button>
+      </div>
+      <div id="public-share-enabled" style="display:none">
+        <div class="settings-field">
+          <label>Link</label>
+          <input id="public-share-url" readonly />
+        </div>
+        <div class="row" style="margin-top:0;">
+          <button class="secondary" id="copy-public-share">Kopieren</button>
+          <button class="secondary" id="regenerate-public-share">Neu erzeugen</button>
+          <button class="danger" id="disable-public-share">Deaktivieren</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h2>Zwei-Faktor-Login (2FA)</h2>
+      <div class="sub">Zusaetzlicher Code aus einer Authenticator-App (Google Authenticator, Aegis, Authy, Bitwarden, ...) beim Login.</div>
+      <div id="twofa-disabled">
+        <button id="start-2fa-setup">2FA einrichten</button>
+      </div>
+      <div id="twofa-setup" style="display:none">
+        <div class="settings-field">
+          <label>Secret (manuell in der Authenticator-App eintragen)</label>
+          <input id="twofa-secret" readonly />
+        </div>
+        <div class="settings-field">
+          <label>otpauth-URI (falls deine App Import per Text/Link unterstuetzt)</label>
+          <input id="twofa-uri" readonly />
+        </div>
+        <div class="settings-field">
+          <label for="twofa-confirm-code">Code aus der App zur Bestaetigung eingeben</label>
+          <input id="twofa-confirm-code" placeholder="123456" inputmode="numeric" maxlength="6" />
+        </div>
+        <button id="confirm-2fa">Bestaetigen und aktivieren</button>
+        <button class="secondary" id="cancel-2fa-setup">Abbrechen</button>
+      </div>
+      <div id="twofa-enabled-section" style="display:none">
+        <div class="card-meta" style="margin-bottom:0.5rem;">2FA ist aktiv ✓</div>
+        <div class="settings-field">
+          <label for="twofa-disable-password">Passwort zum Deaktivieren</label>
+          <input id="twofa-disable-password" type="password" />
+        </div>
+        <button class="danger" id="disable-2fa">2FA deaktivieren</button>
+      </div>
+      <div id="twofa-error" style="color:#f5a0a0; font-size:0.85rem; margin-top:0.4rem;"></div>
+    </div>
   </div>
 </div>
 
@@ -275,6 +349,7 @@ let otherUsers = [];
 let currentFilter = "alle";
 let currentGenre = null;
 let currentSort = "added_desc";
+let currentScope = "mine"; // "mine" or "shared" - which list /api/watchlist returns
 let allItems = []; // cache of the last /api/watchlist fetch, so filter/sort/genre changes don't need a refetch
 
 // Every request relies on the httponly session cookie set by /api/login -
@@ -303,10 +378,19 @@ function showApp(username) {
   initApp();
 }
 
+let pendingTotpToken = null;
+
+function resetLoginSteps() {
+  pendingTotpToken = null;
+  document.getElementById("login-step-password").style.display = "flex";
+  document.getElementById("login-step-totp").style.display = "none";
+}
+
 function showLogin(message) {
   document.getElementById("login-screen").style.display = "flex";
   document.getElementById("app").style.display = "none";
   document.getElementById("login-error").textContent = message || "";
+  resetLoginSteps();
 }
 
 async function checkSession() {
@@ -326,9 +410,34 @@ async function doLogin() {
   try {
     const result = await api("/api/login", { method: "POST", body: JSON.stringify({ username, password }) });
     document.getElementById("login-password").value = "";
+    if (result.requires_totp) {
+      // Password was correct, but this account also has 2FA enabled - show
+      // the code-entry step instead of logging in yet.
+      pendingTotpToken = result.pending_token;
+      document.getElementById("login-step-password").style.display = "none";
+      document.getElementById("login-step-totp").style.display = "flex";
+      document.getElementById("login-totp-code").value = "";
+      document.getElementById("login-totp-code").focus();
+      return;
+    }
     showApp(result.username);
   } catch (e) {
     errEl.textContent = e.message || "Login fehlgeschlagen.";
+  }
+}
+
+async function doLoginTotp() {
+  const code = document.getElementById("login-totp-code").value.trim();
+  const errEl = document.getElementById("login-error");
+  errEl.textContent = "";
+  try {
+    const result = await api("/api/login/totp", {
+      method: "POST",
+      body: JSON.stringify({ pending_token: pendingTotpToken, code }),
+    });
+    showApp(result.username);
+  } catch (e) {
+    errEl.textContent = e.message || "Code falsch.";
   }
 }
 
@@ -344,6 +453,11 @@ document.getElementById("login-password").addEventListener("keydown", (e) => {
 });
 document.getElementById("login-username").addEventListener("keydown", (e) => {
   if (e.key === "Enter") doLogin();
+});
+document.getElementById("login-totp-btn").addEventListener("click", doLoginTotp);
+document.getElementById("login-totp-back").addEventListener("click", resetLoginSteps);
+document.getElementById("login-totp-code").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") doLoginTotp();
 });
 
 window.addEventListener("load", checkSession);
@@ -371,6 +485,7 @@ async function initApp() {
     otherUsers = await api("/api/users");
   } catch (e) { otherUsers = []; }
 
+  updateExportLinks();
   loadWatchlist();
   refreshSuggestionBadge();
 }
@@ -413,12 +528,17 @@ function starRow(itemId, rating) {
   return html;
 }
 
+function updateExportLinks() {
+  document.getElementById("export-csv-link").href = `/api/watchlist/export?format=csv&scope=${currentScope}`;
+  document.getElementById("export-json-link").href = `/api/watchlist/export?format=json&scope=${currentScope}`;
+}
+
 async function loadWatchlist() {
   const list = document.getElementById("watchlist");
   const empty = document.getElementById("empty");
   list.innerHTML = "Lade...";
   try {
-    allItems = await api("/api/watchlist");
+    allItems = await api(`/api/watchlist?scope=${currentScope}`);
     renderGenreChips();
     renderWatchlist();
   } catch (e) {
@@ -426,6 +546,16 @@ async function loadWatchlist() {
     list.innerHTML = `<div style="color:#f5a0a0">Fehler: ${e.message}</div>`;
   }
 }
+
+document.querySelectorAll("#scope-tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentScope = btn.dataset.scope;
+    document.querySelectorAll("#scope-tabs button").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("add-destination").value = currentScope;
+    updateExportLinks();
+    loadWatchlist();
+  });
+});
 
 function renderGenreChips() {
   const container = document.getElementById("genre-chips");
@@ -513,6 +643,11 @@ function genreBadges(genres) {
   return genres.map(g => `<span class="badge genre">${g}</span>`).join("");
 }
 
+function addedByHint(item) {
+  if (!item.added_by_username) return "";
+  return `<div class="card-meta">Hinzugefuegt von ${item.added_by_username}</div>`;
+}
+
 function episodeRow(item) {
   if (item.media_type !== "tv") return "";
   return `
@@ -541,6 +676,7 @@ function renderCard(item) {
       <div class="card-body">
         <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
         <div class="card-meta">${item.media_type === "movie" ? "Film" : "Serie"}</div>
+        ${addedByHint(item)}
         ${releaseHint(item)}
         <div>${genreBadges(item.genres)}</div>
         <div class="status-row">${statusButtons}</div>
@@ -807,7 +943,11 @@ async function doSearch() {
 }
 
 async function addItem(tmdbId, mediaType) {
-  await api("/api/watchlist", { method: "POST", body: JSON.stringify({ tmdb_id: tmdbId, media_type: mediaType }) });
+  const shared = document.getElementById("add-destination").value === "shared";
+  await api("/api/watchlist", {
+    method: "POST",
+    body: JSON.stringify({ tmdb_id: tmdbId, media_type: mediaType, shared }),
+  });
   loadWatchlist();
 }
 
@@ -880,7 +1020,104 @@ async function loadSettings() {
     document.getElementById("notify-ntfy").value = notif.ntfy_topic || "";
     document.getElementById("notify-email").value = notif.email || "";
   } catch (e) { /* ignore */ }
+
+  loadPublicShare();
+  loadTwoFa();
 }
+
+// ---------- Oeffentlicher Lese-Link ----------
+
+async function loadPublicShare() {
+  try {
+    const data = await api("/api/account/public-share");
+    document.getElementById("public-share-disabled").style.display = data.enabled ? "none" : "block";
+    document.getElementById("public-share-enabled").style.display = data.enabled ? "block" : "none";
+    if (data.enabled) {
+      document.getElementById("public-share-url").value = `${window.location.origin}/share/${data.token}`;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+document.getElementById("enable-public-share").addEventListener("click", async () => {
+  await api("/api/account/public-share", { method: "PUT", body: JSON.stringify({ enabled: true }) });
+  loadPublicShare();
+});
+
+document.getElementById("regenerate-public-share").addEventListener("click", async () => {
+  if (!confirm("Neuen Link erzeugen? Der bisherige Link funktioniert danach nicht mehr.")) return;
+  await api("/api/account/public-share", { method: "PUT", body: JSON.stringify({ enabled: true, regenerate: true }) });
+  loadPublicShare();
+});
+
+document.getElementById("disable-public-share").addEventListener("click", async () => {
+  if (!confirm("Oeffentlichen Link wirklich deaktivieren?")) return;
+  await api("/api/account/public-share", { method: "PUT", body: JSON.stringify({ enabled: false }) });
+  loadPublicShare();
+});
+
+document.getElementById("copy-public-share").addEventListener("click", () => {
+  const input = document.getElementById("public-share-url");
+  input.select();
+  navigator.clipboard?.writeText(input.value).catch(() => {});
+});
+
+// ---------- Zwei-Faktor-Login (2FA) ----------
+
+async function loadTwoFa() {
+  document.getElementById("twofa-error").textContent = "";
+  try {
+    const data = await api("/api/account/2fa");
+    document.getElementById("twofa-disabled").style.display = data.enabled ? "none" : "block";
+    document.getElementById("twofa-setup").style.display = "none";
+    document.getElementById("twofa-enabled-section").style.display = data.enabled ? "block" : "none";
+  } catch (e) { /* ignore */ }
+}
+
+document.getElementById("start-2fa-setup").addEventListener("click", async () => {
+  const errEl = document.getElementById("twofa-error");
+  errEl.textContent = "";
+  try {
+    const data = await api("/api/account/2fa/setup", { method: "POST" });
+    document.getElementById("twofa-secret").value = data.secret;
+    document.getElementById("twofa-uri").value = data.otpauth_uri;
+    document.getElementById("twofa-confirm-code").value = "";
+    document.getElementById("twofa-disabled").style.display = "none";
+    document.getElementById("twofa-setup").style.display = "block";
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+});
+
+document.getElementById("cancel-2fa-setup").addEventListener("click", () => {
+  document.getElementById("twofa-setup").style.display = "none";
+  document.getElementById("twofa-disabled").style.display = "block";
+  document.getElementById("twofa-error").textContent = "";
+});
+
+document.getElementById("confirm-2fa").addEventListener("click", async () => {
+  const code = document.getElementById("twofa-confirm-code").value.trim();
+  const errEl = document.getElementById("twofa-error");
+  errEl.textContent = "";
+  try {
+    await api("/api/account/2fa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+    loadTwoFa();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+});
+
+document.getElementById("disable-2fa").addEventListener("click", async () => {
+  const password = document.getElementById("twofa-disable-password").value;
+  const errEl = document.getElementById("twofa-error");
+  errEl.textContent = "";
+  try {
+    await api("/api/account/2fa/disable", { method: "POST", body: JSON.stringify({ password }) });
+    document.getElementById("twofa-disable-password").value = "";
+    loadTwoFa();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+});
 
 document.getElementById("add-custom-provider").addEventListener("click", () => {
   const input = document.getElementById("custom-provider");
