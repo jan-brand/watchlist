@@ -442,7 +442,7 @@
       <a id="export-json-link" class="secondary btn-link" href="/api/watchlist/export?format=json&scope=mine">Export (JSON)</a>
     </div>
 
-    <div class="filter-tabs">
+    <div class="filter-tabs" id="status-filter">
       <button data-filter="alle" class="active">Alle</button>
       <button data-filter="geplant">Geplant</button>
       <button data-filter="schaue">Am Schauen</button>
@@ -497,8 +497,8 @@
       <div class="mq-field-group">
         <div class="mq-label">Verfuegbarkeit</div>
         <div class="filter-tabs" id="random-subscribed-filter">
-          <button data-ronlysub="0" class="active">Alle</button>
-          <button data-ronlysub="1">Nur bei meinen Abos</button>
+          <button data-ronlysub="0">Alle</button>
+          <button data-ronlysub="1" class="active">Nur bei meinen Abos</button>
         </div>
         <div id="random-no-providers-hint" class="sub" style="display:none; font-size:0.78rem; margin:0.3rem 0 0;">
           Keine Abo-Dienste hinterlegt - in den Einstellungen festlegen.
@@ -952,7 +952,7 @@ let randomStatusFilter = "geplant";
 let randomTypeFilter = "";
 let randomGenreFilter = null;
 let randomDurationFilter = null; // null = alle, sonst max. Minuten
-let randomOnlySubscribed = false;
+let randomOnlySubscribed = true;
 let currentRandomPick = null;
 
 function itemAvailableOnSubscribed(item) {
@@ -975,7 +975,11 @@ function randomCandidates() {
     // ausschliessen, sonst verschwindet bei vielen Alt-Eintraegen fast alles.
     items = items.filter(i => !i.runtime_minutes || i.runtime_minutes <= randomDurationFilter);
   }
-  if (randomOnlySubscribed) items = items.filter(itemAvailableOnSubscribed);
+  // Ohne hinterlegte Abo-Dienste waere dieser Filter immer leer (nichts kann
+  // "verfuegbar bei einem Abo" sein) - dann lieber nicht einschraenken, statt
+  // den Picker standardmaessig leer wirken zu lassen (Hinweistext uebernimmt
+  // das Erklaeren).
+  if (randomOnlySubscribed && subscribedProviders.length > 0) items = items.filter(itemAvailableOnSubscribed);
   return items;
 }
 
@@ -1539,10 +1543,10 @@ async function suggestItem(id, toUsername, btn) {
   }
 }
 
-document.querySelectorAll(".filter-tabs button").forEach(btn => {
+document.querySelectorAll("#status-filter button").forEach(btn => {
   btn.addEventListener("click", () => {
     currentFilter = btn.dataset.filter;
-    document.querySelectorAll(".filter-tabs button").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll("#status-filter button").forEach(b => b.classList.toggle("active", b === btn));
     loadWatchlist();
   });
 });
