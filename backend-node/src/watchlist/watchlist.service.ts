@@ -93,6 +93,22 @@ export class WatchlistService {
     return rows.map((r) => this.toOut(r));
   }
 
+  async publicListForUser(userId: number) {
+    const rows = await this.items.find({ where: { userId, isShared: false }, order: { addedAt: 'DESC' } });
+    return rows.map((item) => ({
+      title: item.title,
+      media_type: item.mediaType,
+      year: item.year,
+      poster_url: item.posterUrl,
+      overview: item.overview,
+      providers: item.providersJson ? JSON.parse(item.providersJson) : null,
+      status: item.status || 'geplant',
+      rating: item.rating,
+      genres: item.genresJson ? JSON.parse(item.genresJson) : [],
+      release_date: item.releaseDate,
+    }));
+  }
+
   private makeItem(userId: number, details: Awaited<ReturnType<TmdbService['getDetails']>>): WatchlistItem {
     const item = this.items.create({
       userId,

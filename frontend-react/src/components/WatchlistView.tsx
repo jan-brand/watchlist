@@ -1,35 +1,50 @@
-import { useEffect, useState, useCallback } from 'react';
-import { api, type WatchlistItem } from '../api';
-import { useAuth } from '../AuthContext';
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { api, type Status, type WatchlistItem } from '../api';
+import { SearchBar } from './SearchBar';
+import { ItemCard } from './ItemCard';
 
-const STATUSES: WatchlistItem['status'][] = ['geplant', 'schaue', 'fertig'];
-const STATUS_LABEL: Record<WatchlistItem['status'], string> = {
-  geplant: 'Geplant',
-  schaue: 'Schaue',
-  fertig: 'Fertig',
-};
+type SortKey = 'added_desc' | 'title_asc' | 'year_desc' | 'rating_desc';
+type ScopeFilter = 'mine' | 'shared';
+type StatusFilter = 'all' | Status;
+
+const STATUS_LABEL: Record<Status, string> = { geplant: 'Geplant', schaue: 'Schaue', fertig: 'Fertig' };
+
+function sortItems(items: WatchlistItem[], sort: SortKey): WatchlistItem[] {
+  const copy = [...items];
+  switch (sort) {
+    case 'title_asc':
+      return copy.sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    case 'year_desc':
+      return copy.sort((a, b) => (b.year ?? '').localeCompare(a.year ?? ''));
+    case 'rating_desc':
+      return copy.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    case 'added_desc':
+    default:
+      return copy.sort((a, b) => b.added_at.localeCompare(a.added_at));
+  }
+}
 
 export function WatchlistView() {
-  const { username, logout } = useAuth();
+  const [scope, setScope] = useState<ScopeFilter>('mine');
   const [items, setItems] = useState<WatchlistItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [genreFilter, setGenreFilter] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>('added_desc');
 
-  const load = useCallback(() => {
+  const load = useCallback((s: ScopeFilter) => {
     api
-      .listWatchlist('mine')
+      .listWatchlist(s)
       .then(setItems)
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e instanceof Error ? e.message : 'Laden fehlgeschlagen.'));
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(scope);
+  }, [scope, load]);
 
-  async function setStatus(id: number, status: WatchlistItem['status']) {
-    const scrollY = window.scrollY;
-    const updated = await api.updateItem(id, { status });
-    setItems((prev) => (prev ? prev.map((i) => (i.id === id ? updated : i)) : prev));
-    window.scrollTo(0, scrollY);
+  function update(updated: WatchlistItem) {
+    setItems((prev) => (prev ? prev.map((i) => (i.id === updated.id ? updated : i)) : prev));
   }
 
   async function remove(id: number) {
@@ -37,43 +52,80 @@ export function WatchlistView() {
     setItems((prev) => (prev ? prev.filter((i) => i.id !== id) : prev));
   }
 
-  return (
-    <div className="watchlist-view">
-      <header>
-        <div className="brand">Marquee</div>
-        <div className="who">
-          {username}
-          <button type="button" onClick={() => void logout()}>Abmelden</button>
-        </div>
-      </header>
+  const genres = useMemo(() => {
+    if (!items) return [];
+    const set = new Set<string>();
+    items.forEach((i) => i.genres.forEach((g) => set.add(g)));
+    return [...set].sort((a, b) => a.localeCompare(b, 'de'));
+  }, [items]);
 
-      <h1>Meine Watchlist</h1>
+  const visible = useMemo(() => {
+    if (!items) return [];
+    let filtered = items;
+    if (statusFilter !== 'all') filtered = filtered.filter((i) => i.status === statusFilter);
+    if (genreFilter) filtered = filtered.filter((i) => i.genres.includes(genreFilter));
+    return sortItems(filtered, sort);
+  }, [items, statusFilter, genreFilter, sort]);
+
+  return (
+    <div className="watchlist-content">
+      <SearchBar onAdded={() => load(scope)} />
+
+      <div className="toolbar-row">
+        <div className="scope-tabs">
+          <button type="button" className={scope === 'mine' ? 'active' : ''} onClick={() => setScope('mine')}>
+            Meine Liste
+          </button>
+          <button type="button" className={scope === 'shared' ? 'active' : ''} onClick={() => setScope('shared')}>
+            Geteilte Liste
+          </button>
+        </div>
+        <a className="export-link" href={api.exportUrl('csv', scope)}>CSV</a>
+        <a className="export-link" href={api.exportUrl('json', scope)}>JSON</a>
+      </div>
+
+      <h1>{scope === 'mine' ? 'Meine Watchlist' : 'Geteilte Watchlist'}</h1>
+
+      <div className="filter-row">
+        <div className="status-filter">
+          <button type="button" className={statusFilter === 'all' ? 'active' : ''} onClick={() => setStatusFilter('all')}>
+            Alle
+          </button>
+          {(['geplant', 'schaue', 'fertig'] as Status[]).map((s) => (
+            <button key={s} type="button" className={statusFilter === s ? 'active' : ''} onClick={() => setStatusFilter(s)}>
+              {STATUS_LABEL[s]}
+            </button>
+          ))}
+        </div>
+
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sortierung">
+          <option value="added_desc">Zuletzt hinzugefuegt</option>
+          <option value="title_asc">Titel (A-Z)</option>
+          <option value="year_desc">Jahr (neu zuerst)</option>
+          <option value="rating_desc">Bewertung</option>
+        </select>
+      </div>
+
+      {genres.length > 0 && (
+        <div className="genre-chips">
+          <button type="button" className={genreFilter === null ? 'active' : ''} onClick={() => setGenreFilter(null)}>
+            Alle Genres
+          </button>
+          {genres.map((g) => (
+            <button key={g} type="button" className={genreFilter === g ? 'active' : ''} onClick={() => setGenreFilter(g)}>
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="error">{error}</p>}
 
       <div className="grid">
-        {items?.map((item) => (
-          <div className="card" key={item.id}>
-            <div className="poster-placeholder" aria-hidden="true">{item.media_type === 'movie' ? '🎬' : '📺'}</div>
-            <div className="card-body">
-              <div className="title">{item.title}{item.year ? ` (${item.year})` : ''}</div>
-              <div className="meta">{item.media_type === 'movie' ? 'Film' : 'Serie'}</div>
-              <div className="status-row">
-                {STATUSES.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={s === item.status ? 'active' : ''}
-                    onClick={() => void setStatus(item.id, s)}
-                  >
-                    {STATUS_LABEL[s]}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="remove" onClick={() => void remove(item.id)}>Entfernen</button>
-            </div>
-          </div>
+        {visible.map((item) => (
+          <ItemCard key={item.id} item={item} onChange={update} onRemove={(id) => void remove(id)} />
         ))}
-        {items?.length === 0 && <p>Noch nichts auf deiner Liste.</p>}
+        {items && visible.length === 0 && <p>Nichts gefunden.</p>}
       </div>
     </div>
   );

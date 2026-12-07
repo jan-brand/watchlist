@@ -13,9 +13,11 @@ import {
 import type { Request, Response } from 'express';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import * as crypto from 'node:crypto';
 import { AuthService, SESSION_COOKIE_NAME } from './auth.service.js';
 import { AuthGuard, type RequestWithUser } from './auth.guard.js';
 import { User } from '../entities/user.entity.js';
+import { KNOWN_PROVIDERS_DE } from '../watchlist/known-providers.js';
 
 const COOKIE_SECURE = (process.env.AUTH_COOKIE_SECURE ?? 'true').toLowerCase() !== 'false';
 const SESSION_TTL_SECONDS = 30 * 24 * 3600;
@@ -182,5 +184,40 @@ export class AuthController {
     req.user.notifyNtfyTopic = (body.ntfy_topic ?? '').trim() || null;
     await this.users.save(req.user);
     return { ok: true };
+  }
+
+  // ---------- Bekannte Streaming-Anbieter (statische Liste) ----------
+
+  @Get('providers/known')
+  listKnownProviders() {
+    return KNOWN_PROVIDERS_DE;
+  }
+
+  // ---------- Oeffentlicher Share-Link ----------
+
+  @UseGuards(AuthGuard)
+  @Get('account/public-share')
+  getPublicShare(@Req() req: RequestWithUser) {
+    return { enabled: !!req.user.publicShareToken, token: req.user.publicShareToken };
+  }
+
+  @UseGuards(AuthGuard)
+  @Put('account/public-share')
+  async setPublicShare(@Req() req: RequestWithUser, @Body() body: { enabled: boolean; regenerate?: boolean }) {
+    if (body.enabled) {
+      if (!req.user.publicShareToken || body.regenerate) {
+        let candidate: string;
+        // Kollisionen sind praktisch ausgeschlossen (32 zufaellige Bytes),
+        // die Schleife ist nur eine Absicherung.
+        do {
+          candidate = crypto.randomBytes(24).toString('base64url');
+        } while (await this.users.findOne({ where: { publicShareToken: candidate } }));
+        req.user.publicShareToken = candidate;
+      }
+    } else {
+      req.user.publicShareToken = null;
+    }
+    await this.users.save(req.user);
+    return { enabled: !!req.user.publicShareToken, token: req.user.publicShareToken };
   }
 }
