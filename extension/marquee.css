@@ -59,6 +59,10 @@
   /* ---- Focus ---- */
   --mq-focus-ring: 0 0 0 3px rgba(110, 168, 254, 0.35);
 
+  /* ---- Elevation ---- */
+  --mq-shadow-card-hover: 0 8px 20px rgba(0, 0, 0, 0.35);
+  --mq-shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.45);
+
   /* ---- Kompatibilitaets-Alias fuer bestehendes Seiten-CSS ---- */
   --bg: var(--mq-bg);
   --card: var(--mq-card);

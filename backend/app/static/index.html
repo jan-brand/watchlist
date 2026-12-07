@@ -33,16 +33,46 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 1rem;
+    gap: 1.25rem;
   }
   .card {
-    background: var(--card); border-radius: var(--mq-radius-lg); overflow: hidden;
-    display: flex; flex-direction: column;
+    background: var(--card); border-radius: var(--mq-radius-lg);
+    display: flex; flex-direction: column; position: relative;
+    transition: transform var(--mq-dur-base) var(--mq-ease), box-shadow var(--mq-dur-base) var(--mq-ease);
   }
-  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #2a2e37; }
+  .card:hover { transform: translateY(-3px); box-shadow: var(--mq-shadow-card-hover); }
+  .card-poster { position: relative; overflow: hidden; border-radius: var(--mq-radius-lg) var(--mq-radius-lg) 0 0; }
+  .card-poster img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--mq-border); display: block; }
+  .poster-placeholder {
+    width: 100%; aspect-ratio: 2/3; background: var(--mq-border); display: flex;
+    align-items: center; justify-content: center; font-size: 2rem;
+  }
+  .card-menu-btn {
+    position: absolute; top: 0.5rem; right: 0.5rem; width: 28px; height: 28px;
+    background: rgba(15, 17, 21, 0.72); color: var(--mq-text); border: none;
+    border-radius: var(--mq-radius-pill); font-size: 1.2rem; line-height: 1;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .card-menu-btn:hover { background: rgba(15, 17, 21, 0.9); filter: none; }
   .card-body { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; flex: 1; }
   .card-title { font-weight: 600; font-size: 0.95rem; }
   .card-meta { color: var(--muted); font-size: 0.8rem; }
+
+  /* Popover mit den selteneren Aktionen (Notizen, Trailer, Aehnliche Titel,
+     Regions-Check, Vorschlagen, Entfernen) - haelt die Karte selbst knapp
+     und uebersichtlich, alles Weitere ist einen Klick entfernt. */
+  .card-popover {
+    position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 30;
+    width: 300px; max-width: calc(100vw - 2rem); max-height: 70vh; overflow-y: auto;
+    background: var(--card); border: 1px solid var(--mq-border); border-radius: var(--mq-radius-lg);
+    padding: 0.9rem; box-shadow: var(--mq-shadow-popover);
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  .card-popover[hidden] { display: none; }
+  .popover-section { display: flex; flex-direction: column; gap: 0.35rem; }
+  .popover-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .popover-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .popover-footer { border-top: 1px solid var(--mq-border); padding-top: 0.6rem; margin-top: 0.1rem; }
   .badge {
     display: inline-block; background: #2a2e37; color: var(--text);
     padding: 0.15rem 0.5rem; border-radius: var(--mq-radius-pill); font-size: 0.75rem; margin: 0.1rem 0.2rem 0.1rem 0;
@@ -152,7 +182,7 @@
   #login-screen input { width: 100%; }
   .login-step { display: flex; flex-direction: column; gap: 0.8rem; }
   #login-error { color: var(--mq-danger-text); font-size: 0.85rem; min-height: 1.2em; }
-  #app { display: none; }
+  #app { display: none; max-width: 1400px; margin: 0 auto; }
   #topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 
   /* Meine Liste / Gemeinsame Liste scope toggle */
@@ -596,6 +626,7 @@ function renderWatchlist() {
 
   empty.style.display = filtered.length === 0 ? "block" : "none";
   list.innerHTML = filtered.map(renderCard).join("");
+  openPopoverCard = null; // die alten Karten-DOM-Knoten sind jetzt weg - keine Referenz darauf behalten
   attachCardHandlers();
 }
 
@@ -641,9 +672,9 @@ function genreBadges(genres) {
   return genres.map(g => `<span class="badge genre">${g}</span>`).join("");
 }
 
-function addedByHint(item) {
-  if (!item.added_by_username) return "";
-  return `<div class="card-meta">Hinzugefuegt von ${item.added_by_username}</div>`;
+function metaLine(item) {
+  const type = item.media_type === "movie" ? "Film" : "Serie";
+  return item.added_by_username ? `${type} · von ${item.added_by_username}` : type;
 }
 
 function episodeRow(item) {
@@ -662,43 +693,56 @@ function renderCard(item) {
     `<button class="status-btn ${item.status === s ? "active" : ""}" data-action="status" data-status="${s}">${STATUS_LABELS[s]}</button>`
   ).join("");
   const suggestOptions = otherUsers.length > 0
-    ? `<div class="suggest-row">
-         <select class="suggest-target">${userOptionsHtml()}</select>
-         <button class="secondary" data-action="suggest">Vorschlagen</button>
+    ? `<div class="popover-section">
+         <div class="popover-label">Vorschlagen an</div>
+         <div class="suggest-row">
+           <select class="suggest-target">${userOptionsHtml()}</select>
+           <button class="secondary" data-action="suggest">Vorschlagen</button>
+         </div>
        </div>`
     : "";
 
   return `
     <div class="card" data-id="${item.id}">
-      ${poster ? `<img src="${poster}" alt="">` : ""}
+      <div class="card-poster">
+        ${poster ? `<img src="${poster}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
+        <button class="card-menu-btn" data-action="toggle-menu" aria-haspopup="true" aria-expanded="false" aria-label="Mehr Optionen" title="Mehr Optionen">⋯</button>
+      </div>
       <div class="card-body">
         <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
-        <div class="card-meta">${item.media_type === "movie" ? "Film" : "Serie"}</div>
-        ${addedByHint(item)}
+        <div class="card-meta">${metaLine(item)}</div>
         ${releaseHint(item)}
         <div>${genreBadges(item.genres)}</div>
         <div class="status-row">${statusButtons}</div>
         ${episodeRow(item)}
         <div>${providerBadges(item.providers)}</div>
         ${starRow(item.id, item.rating || 0)}
-        <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
-        <div class="row">
+      </div>
+      <div class="card-popover" hidden>
+        <div class="popover-section">
+          <div class="popover-label">Notizen</div>
+          <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
+        </div>
+        <div class="popover-row">
           <button class="secondary" data-action="trailer">▶ Trailer</button>
           <button class="secondary" data-action="toggle-similar">Aehnliche Titel</button>
         </div>
         <div class="trailer-result" style="font-size:0.78rem;"></div>
         <div class="similar-panel"></div>
-        <div class="row">
-          <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
+        <div class="popover-section">
+          <div class="popover-label">Verfuegbarkeit in anderen Laendern</div>
+          <div class="popover-row">
+            <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
+          </div>
+          <div class="common-regions-result"></div>
+          <div class="region-search">
+            <input type="text" placeholder="z.B. BR" maxlength="2" class="region-input">
+            <button class="secondary" data-action="check-region">Andere Region</button>
+          </div>
+          <div class="region-result"></div>
         </div>
-        <div class="common-regions-result"></div>
-        <div class="region-search">
-          <input type="text" placeholder="z.B. BR" maxlength="2" class="region-input">
-          <button class="secondary" data-action="check-region">Andere Region</button>
-        </div>
-        <div class="region-result"></div>
         ${suggestOptions}
-        <div class="row">
+        <div class="popover-row popover-footer">
           <button class="secondary" data-action="refresh">DE neu pruefen</button>
           <button class="danger" data-action="remove">Entfernen</button>
         </div>
@@ -706,9 +750,54 @@ function renderCard(item) {
     </div>`;
 }
 
+// Nur eine Karten-Popover gleichzeitig offen - zeigt, welche Karte gerade
+// ihre Popover offen hat (oder null), damit Aussen-Klick/Escape/ein
+// anderes Oeffnen sie zuverlaessig wieder schliessen koennen.
+let openPopoverCard = null;
+
+function closeOpenPopover() {
+  if (!openPopoverCard) return;
+  const popover = openPopoverCard.querySelector(".card-popover");
+  const menuBtn = openPopoverCard.querySelector('[data-action="toggle-menu"]');
+  if (popover) popover.hidden = true;
+  if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+  openPopoverCard = null;
+}
+
+document.addEventListener("click", (e) => {
+  if (!openPopoverCard) return;
+  if (openPopoverCard.contains(e.target)) return;
+  closeOpenPopover();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && openPopoverCard) {
+    const menuBtn = openPopoverCard.querySelector('[data-action="toggle-menu"]');
+    closeOpenPopover();
+    if (menuBtn) menuBtn.focus();
+  }
+});
+
 function attachCardHandlers() {
   document.querySelectorAll("#watchlist .card").forEach(card => {
     const id = parseInt(card.dataset.id, 10);
+
+    const menuBtn = card.querySelector('[data-action="toggle-menu"]');
+    const popoverEl = card.querySelector(".card-popover");
+    if (menuBtn && popoverEl) {
+      menuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = !popoverEl.hidden;
+        if (openPopoverCard && openPopoverCard !== card) closeOpenPopover();
+        if (isOpen) {
+          closeOpenPopover();
+        } else {
+          popoverEl.hidden = false;
+          menuBtn.setAttribute("aria-expanded", "true");
+          openPopoverCard = card;
+        }
+      });
+    }
 
     card.querySelectorAll('[data-action="status"]').forEach(btn => {
       btn.addEventListener("click", () => setStatus(id, btn.dataset.status));
