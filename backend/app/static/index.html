@@ -155,6 +155,7 @@
   .badge.flatrate { background: var(--mq-success-bg); color: var(--mq-success-text); }
   .badge.none { background: var(--mq-danger-bg); color: var(--mq-danger-text); }
   .badge.subscribed { background: var(--mq-success-text); color: var(--mq-on-accent); font-weight: 700; }
+  .badge.already-added { background: var(--mq-success-bg); color: var(--mq-success-text); }
   .row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: auto; }
   .region-search { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
   /* Laendercode-Feld wie ein Code-/Kuerzel-Eingabefeld gestaltet (zentriert,
@@ -1553,18 +1554,38 @@ document.querySelectorAll("#status-filter button").forEach(btn => {
 
 // ---------- Search ----------
 
+function _watchlistKey(item) {
+  return `${item.media_type}:${item.tmdb_id}`;
+}
+
 async function doSearch() {
   const q = document.getElementById("search-box").value.trim();
   const results = document.getElementById("search-results");
   if (q.length < 2) return;
   results.innerHTML = "Suche...";
   try {
-    const items = await api(`/api/search?q=${encodeURIComponent(q)}`);
+    // Beide Listen parallel zur Suche laden, um pro Treffer zu markieren, ob
+    // er schon auf der eigenen und/oder der gemeinsamen Liste steht - sonst
+    // merkt man das erst beim (vergeblichen) Hinzufuegen-Versuch.
+    const [items, mineItems, sharedItems] = await Promise.all([
+      api(`/api/search?q=${encodeURIComponent(q)}`),
+      api("/api/watchlist?scope=mine"),
+      api("/api/watchlist?scope=shared"),
+    ]);
     if (items.length === 0) {
       results.innerHTML = `<div class="empty-state" style="grid-column:1/-1; padding:1.5rem 1rem;"><div>Keine Treffer gefunden.</div></div>`;
       return;
     }
-    results.innerHTML = items.map(r => `
+    const mineKeys = new Set(mineItems.map(_watchlistKey));
+    const sharedKeys = new Set(sharedItems.map(_watchlistKey));
+
+    results.innerHTML = items.map(r => {
+      const key = _watchlistKey(r);
+      const badges = [
+        mineKeys.has(key) ? '<span class="badge already-added">✓ Auf deiner Liste</span>' : "",
+        sharedKeys.has(key) ? '<span class="badge already-added">✓ Auf der gemeinsamen Liste</span>' : "",
+      ].join("");
+      return `
       <div class="card">
         <div class="card-poster">
           ${r.poster_url ? `<img src="${r.poster_url}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
@@ -1572,11 +1593,13 @@ async function doSearch() {
         <div class="card-body">
           <div class="card-title">${r.title}${r.year ? ` (${r.year})` : ""}</div>
           <div class="card-meta">${r.media_type === "movie" ? "Film" : "Serie"}</div>
+          ${badges ? `<div>${badges}</div>` : ""}
           <div class="row">
             <button data-tmdb="${r.tmdb_id}" data-type="${r.media_type}" data-action="add">+ Watchlist</button>
           </div>
         </div>
-      </div>`).join("");
+      </div>`;
+    }).join("");
     results.querySelectorAll('[data-action="add"]').forEach(btn => {
       btn.addEventListener("click", () => addItem(parseInt(btn.dataset.tmdb, 10), btn.dataset.type));
     });
