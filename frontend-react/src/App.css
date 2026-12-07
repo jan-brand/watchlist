@@ -196,9 +196,17 @@ h1 { font-size: 32px; margin: 20px 0; }
 
 /* Immer sichtbare "Zuletzt geschaut"-Zeile fuer Serien, ueber die volle
    Kartenbreite (unter Poster + Inhalt), statt versteckt in den Details. */
-.episode-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 16px; border-top: 1px dashed var(--line); font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--muted); }
-.episode-row-label { flex-shrink: 0; }
-.stepper { display: flex; align-items: center; gap: 2px; }
+/* Label und Steppergruppen stehen in getrennten Zeilen, statt um
+   Platz in derselben Zeile zu konkurrieren - so bleiben Staffel und
+   Folge auch auf schmalen Karten in einer Reihe, statt dass "Folge"
+   unmotiviert in eine zweite Zeile faellt. Der Abstand zeigt dabei die
+   Hierarchie: eng zwischen Einheit und Buttons (4px), spuerbar weiter
+   zwischen den beiden Steppern selbst (20px) - zwei zusammengehoerige
+   Gruppen, kein durchgehendes Raster. */
+.episode-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 16px; border-top: 1px dashed var(--line); font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--muted); }
+.episode-steppers { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; row-gap: 8px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper-controls { display: flex; align-items: center; gap: 4px; }
 .stepper-unit { color: var(--muted); }
 .stepper-btn { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); font-size: 13px; line-height: 1; }
 .stepper-btn:hover { border-color: var(--ink); }

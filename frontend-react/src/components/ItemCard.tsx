@@ -235,25 +235,31 @@ export function ItemCard({
       {item.media_type === 'tv' && (
         <div className="episode-row">
           <span className="episode-row-label">Zuletzt geschaut</span>
-          <div className="stepper">
-            <span className="stepper-unit">Staffel</span>
-            <button type="button" className="stepper-btn" aria-label="Staffel verringern" onClick={() => void stepSeason(-1)}>
-              −
-            </button>
-            <span className="stepper-value">{item.watched_season ?? '–'}</span>
-            <button type="button" className="stepper-btn" aria-label="Staffel erhoehen" onClick={() => void stepSeason(1)}>
-              +
-            </button>
-          </div>
-          <div className="stepper">
-            <span className="stepper-unit">Folge</span>
-            <button type="button" className="stepper-btn" aria-label="Folge verringern" onClick={() => void stepEpisode(-1)}>
-              −
-            </button>
-            <span className="stepper-value">{item.watched_episode ?? '–'}</span>
-            <button type="button" className="stepper-btn" aria-label="Folge erhoehen" onClick={() => void stepEpisode(1)}>
-              +
-            </button>
+          <div className="episode-steppers">
+            <div className="stepper">
+              <span className="stepper-unit">Staffel</span>
+              <div className="stepper-controls">
+                <button type="button" className="stepper-btn" aria-label="Staffel verringern" onClick={() => void stepSeason(-1)}>
+                  −
+                </button>
+                <span className="stepper-value">{item.watched_season ?? '–'}</span>
+                <button type="button" className="stepper-btn" aria-label="Staffel erhoehen" onClick={() => void stepSeason(1)}>
+                  +
+                </button>
+              </div>
+            </div>
+            <div className="stepper">
+              <span className="stepper-unit">Folge</span>
+              <div className="stepper-controls">
+                <button type="button" className="stepper-btn" aria-label="Folge verringern" onClick={() => void stepEpisode(-1)}>
+                  −
+                </button>
+                <span className="stepper-value">{item.watched_episode ?? '–'}</span>
+                <button type="button" className="stepper-btn" aria-label="Folge erhoehen" onClick={() => void stepEpisode(1)}>
+                  +
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
