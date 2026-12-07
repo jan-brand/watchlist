@@ -6,10 +6,19 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" />
 <link rel="stylesheet" href="marquee.css" />
 <style>
+  /* max-width darf hier NICHT in vw angegeben werden: in einem Firefox-
+     Popup bezieht sich vw auf die anfaengliche (kleine) Panel-Groesse vor
+     dem Autosizing, nicht auf den Bildschirm - das klemmt die Breite in
+     einer Rueckkopplungsschleife immer wieder auf den urspruenglichen,
+     winzigen Wert zurueck, egal welchen width-Wert man setzt. Deshalb ein
+     fester px-Wert, und width zusaetzlich auch auf html (nicht nur body),
+     da Firefox die Popup-Groesse anhand von <html>.scrollWidth bestimmt. */
+  html { width: 600px; }
   body {
     width: 600px;
-    max-width: 92vw;
+    max-width: 800px;
     padding: 0.75rem;
+    overflow-x: hidden;
   }
   h2 { font-size: 1rem; margin: 0 0 0.5rem 0; display: flex; align-items: baseline; }
   #not-configured { color: var(--accent); font-size: 0.85rem; }
