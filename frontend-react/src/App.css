@@ -149,8 +149,8 @@ h1 { font-size: 32px; margin: 20px 0; }
 .toggle-details { align-self: flex-start; font-size: 11px; padding: 2px 0; margin-top: 2px; border: none; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .toggle-details:hover { color: var(--ink); }
 .details { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px; }
-.details .overview { font-size: 13px; line-height: 1.4; margin: 0; }
-.details .genres { font-size: 11px; color: var(--muted); }
+.overview { font-size: 13px; line-height: 1.4; margin: 0; }
+.genres { font-size: 11px; color: var(--muted); }
 
 /* Immer sichtbare "Zuletzt geschaut"-Zeile fuer Serien, ueber die volle
    Kartenbreite (unter Poster + Inhalt), statt versteckt in den Details. */
@@ -176,12 +176,18 @@ h1 { font-size: 32px; margin: 20px 0; }
 .suggestions-inbox p { color: var(--muted); font-size: 14px; }
 .trailer iframe { border: 1px solid var(--ink); border-radius: 4px; }
 
-.random-picker { max-width: 700px; }
+.random-picker { max-width: 820px; }
 .random-picker p { color: var(--muted); font-size: 14px; }
 .random-cta { display: block; width: 100%; padding: 16px; font-size: 16px; font-weight: 700; background: var(--accent); color: var(--on-ink); border: none; border-radius: 4px; margin: 16px 0; }
 .random-cta:disabled { background: var(--line); }
-.pick-result { border: 1px solid var(--ink); border-radius: 4px; background: var(--card-bg); display: flex; gap: 16px; overflow: hidden; }
-.pick-result .poster, .pick-result .poster-placeholder { width: 160px; flex-shrink: 0; }
+/* align-items: flex-start statt des Flexbox-Standards (stretch) - sonst
+   wird das Poster auf die Hoehe der Textspalte gestreckt und object-fit:
+   cover schneidet dann Kopf/Seiten ab (derselbe Fehler wie zuvor bei den
+   Watchlist-Karten). Etwas breiter als dort (220px statt 110px): das ist
+   hier der einzige Treffer auf der Seite, der die groessere Buehne verdient. */
+.pick-result { border: 1px solid var(--ink); border-radius: 4px; background: var(--card-bg); display: flex; align-items: flex-start; gap: 20px; padding: 4px; overflow: hidden; }
+.pick-result .poster, .pick-result .poster-placeholder { width: 220px; flex-shrink: 0; }
+.pick-result .card-body { padding: 16px 16px 16px 0; display: flex; flex-direction: column; gap: 10px; }
 .empty-state { font-size: 13px; color: var(--muted); }
 
 .settings-view { max-width: 640px; }
