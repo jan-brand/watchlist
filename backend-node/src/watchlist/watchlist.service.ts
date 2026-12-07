@@ -196,6 +196,19 @@ export class WatchlistService {
     return existing ? this.toOut(existing) : null;
   }
 
+  // Fuer die Suche (Web + Browser-Erweiterung): ein Satz "mediaType:tmdbId"
+  // Schluessel aller Titel, die bereits auf der eigenen (nicht geteilten)
+  // Watchlist stehen - ein Batch-Lookup statt einer Anfrage pro Treffer,
+  // damit die Suchergebnisliste direkt "Bereits hinzugefuegt" markieren
+  // kann.
+  async getOwnKeysForUser(userId: number): Promise<Set<string>> {
+    const rows = await this.items.find({
+      where: { userId, isShared: false },
+      select: { tmdbId: true, mediaType: true },
+    });
+    return new Set(rows.map((r) => `${r.mediaType}:${r.tmdbId}`));
+  }
+
   async createForUser(userId: number, details: Awaited<ReturnType<TmdbService['getDetails']>>): Promise<WatchlistItemOut> {
     const item = this.makeItem(userId, details);
     try {

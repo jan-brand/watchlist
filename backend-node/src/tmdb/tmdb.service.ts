@@ -14,6 +14,9 @@ export interface SearchResult {
   year: string | null;
   overview: string | null;
   poster_url: string | null;
+  // Vom Controller nachtraeglich angereichert (steht schon auf der eigenen
+  // Watchlist?) - der TMDb-Client selbst kennt den eingeloggten User nicht.
+  in_watchlist?: boolean;
 }
 
 export interface WatchProviders {

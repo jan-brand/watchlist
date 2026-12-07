@@ -107,6 +107,7 @@ h1 { font-size: 32px; margin: 20px 0; }
 .add-button { align-self: flex-start; font-size: 11px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink); }
 .add-button:hover { border-color: var(--ink); }
 .add-button:disabled { opacity: 0.6; cursor: default; }
+.add-button.added { background: var(--placeholder-bg); color: var(--muted); border-color: var(--line); opacity: 1; font-style: italic; }
 
 @media (max-width: 480px) {
   .grid { grid-template-columns: 1fr; }

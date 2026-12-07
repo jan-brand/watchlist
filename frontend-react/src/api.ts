@@ -76,6 +76,7 @@ export interface SearchResult {
   year: string | null;
   overview: string | null;
   poster_url: string | null;
+  in_watchlist: boolean;
 }
 
 export interface ProviderEntry {

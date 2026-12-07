@@ -40,9 +40,13 @@ export class WatchlistController {
   // ---------- Search (TMDb passthrough) ----------
 
   @Get('search')
-  async search(@Query('q') q: string) {
+  async search(@Req() req: RequestWithUser, @Query('q') q: string) {
     if (!q || q.trim().length < 2) throw new BadRequestException('Suchbegriff zu kurz.');
-    return this.tmdbOrThrow(() => this.tmdb.searchMulti(q.trim()));
+    const [results, ownKeys] = await Promise.all([
+      this.tmdbOrThrow(() => this.tmdb.searchMulti(q.trim())),
+      this.watchlist.getOwnKeysForUser(req.user.id),
+    ]);
+    return results.map((r) => ({ ...r, in_watchlist: ownKeys.has(`${r.media_type}:${r.tmdb_id}`) }));
   }
 
   @Get('tmdb/:mediaType/:tmdbId')
@@ -119,7 +123,11 @@ export class WatchlistController {
   @Get('watchlist/:id/similar')
   async similar(@Req() req: RequestWithUser, @Param('id', ParseIntPipe) id: number) {
     const item = await this.watchlist.getAccessibleOrThrow(id, req.user.id);
-    return this.tmdbOrThrow(() => this.tmdb.getRecommendations(item.mediaType, item.tmdbId));
+    const [results, ownKeys] = await Promise.all([
+      this.tmdbOrThrow(() => this.tmdb.getRecommendations(item.mediaType, item.tmdbId)),
+      this.watchlist.getOwnKeysForUser(req.user.id),
+    ]);
+    return results.map((r) => ({ ...r, in_watchlist: ownKeys.has(`${r.media_type}:${r.tmdb_id}`) }));
   }
 
   @Get('watchlist/export')
