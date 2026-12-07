@@ -3,6 +3,8 @@ import { api, type CommonRegionProviders, type SearchResult, type Status, type W
 import { StarRating } from './StarRating';
 import { providerSearchUrl, googleSearchUrl } from '../providerLinks';
 
+const MAX_VISIBLE_PROVIDERS = 4;
+
 const STATUSES: Status[] = ['geplant', 'schaue', 'fertig'];
 const STATUS_LABEL: Record<Status, string> = {
   geplant: 'Geplant',
@@ -58,6 +60,7 @@ export function ItemCard({
   const [regionResults, setRegionResults] = useState<CommonRegionProviders[] | null>(null);
   const [regionCode, setRegionCode] = useState('');
   const [singleRegionResult, setSingleRegionResult] = useState<WatchProviders | null>(null);
+  const [showAllProviders, setShowAllProviders] = useState(false);
 
   function preservingScroll<T>(fn: () => Promise<T>): Promise<T> {
     const y = window.scrollY;
@@ -160,6 +163,16 @@ export function ItemCard({
   const purchaseNames = purchaseProviderNames(item.providers);
   const upcoming = releaseHint(item);
 
+  // Alle Dienste, bei denen der Titel ueberhaupt verfuegbar ist (Abo oder
+  // Kauf/Leihe). Wenn der Nutzer bei mindestens einem davon abonniert ist,
+  // nur die zeigen - sonst (kein eigenes Abo deckt ihn ab) alle zeigen,
+  // damit trotzdem ersichtlich ist, wo man ihn bekommen koennte.
+  const availableNames = [...new Set([...subscriptionNames, ...purchaseNames])];
+  const subscribedHere = availableNames.filter((name) => subscribedProviders.includes(name));
+  const providerNamesToShow = subscribedHere.length > 0 ? subscribedHere : availableNames;
+  const visibleProviderNames = showAllProviders ? providerNamesToShow : providerNamesToShow.slice(0, MAX_VISIBLE_PROVIDERS);
+  const hiddenProviderCount = providerNamesToShow.length - visibleProviderNames.length;
+
   return (
     <div className="card">
       <div className="card-main">
@@ -196,13 +209,13 @@ export function ItemCard({
         {upcoming && <div className="release-hint">{upcoming}</div>}
 
         <div className="provider-badges">
-          {subscriptionNames.length === 0 && purchaseNames.length === 0 && (
+          {availableNames.length === 0 && (
             <span className="badge none">Nicht verfuegbar</span>
           )}
-          {subscriptionNames.length === 0 && purchaseNames.length > 0 && (
-            <span className="badge none">Kein Abo-Stream (ggf. Kauf/Leihe)</span>
+          {availableNames.length > 0 && subscribedHere.length === 0 && (
+            <span className="badge none">Kein eigenes Abo deckt ihn ab</span>
           )}
-          {[...subscriptionNames, ...purchaseNames].map((name) => (
+          {visibleProviderNames.map((name) => (
             <a
               key={name}
               className={`badge ${subscribedProviders.includes(name) ? 'subscribed' : 'flatrate'}`}
@@ -214,6 +227,16 @@ export function ItemCard({
               {name}
             </a>
           ))}
+          {hiddenProviderCount > 0 && (
+            <button type="button" className="badge more" onClick={() => setShowAllProviders(true)}>
+              +{hiddenProviderCount} weitere
+            </button>
+          )}
+          {showAllProviders && providerNamesToShow.length > MAX_VISIBLE_PROVIDERS && (
+            <button type="button" className="badge more" onClick={() => setShowAllProviders(false)}>
+              weniger anzeigen
+            </button>
+          )}
         </div>
 
         <div className="status-row">
