@@ -30,14 +30,28 @@
   button.secondary { background: #2a2e37; color: var(--text); }
   button.danger { background: var(--mq-danger-fill); color: white; }
   button:disabled { opacity: 0.5; cursor: default; }
+  /* Festes Spaltenraster statt auto-fill (das haette auf dem 1400px-breiten
+     #app schon ab ~240px/Spalte 5+ Spalten erzeugt): 1 Spalte auf dem
+     Handy, 2 auf mittleren Bildschirmen, 3 auf grossen - wie gewuenscht,
+     nie mehr. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 1.25rem;
+    grid-template-columns: 1fr;
+    gap: 1rem;
   }
+  @media (min-width: 680px) {
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 1.1rem; }
+  }
+  @media (min-width: 1080px) {
+    .grid { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+  }
+
+  /* Karte jetzt quer: schmales Poster links, Inhalt rechts, statt Poster
+     oben in voller Breite + Inhalt darunter gestapelt - dadurch deutlich
+     weniger Kartenhoehe, besonders auf kleineren Bildschirmen. */
   .card {
     background: var(--card); border-radius: var(--mq-radius-lg);
-    display: flex; flex-direction: column; position: relative; cursor: pointer;
+    display: flex; flex-direction: row; align-items: stretch; position: relative; cursor: pointer;
     transition: transform var(--mq-dur-base) var(--mq-ease), box-shadow var(--mq-dur-base) var(--mq-ease);
   }
   .card:hover { transform: translateY(-3px); box-shadow: var(--mq-shadow-card-hover); }
@@ -46,20 +60,29 @@
      positionierte Popover einen neuen Containing Block aufmachen und sie
      aus der Bildschirmmitte reissen. */
   .card.popover-open { transform: none !important; }
-  .card-poster { position: relative; overflow: hidden; border-radius: var(--mq-radius-lg) var(--mq-radius-lg) 0 0; }
-  .card-poster img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--mq-border); display: block; }
+  .card-poster {
+    position: relative; overflow: hidden; flex-shrink: 0; width: 112px;
+    border-radius: var(--mq-radius-lg) 0 0 var(--mq-radius-lg);
+  }
+  @media (max-width: 420px) {
+    .card-poster { width: 88px; }
+  }
+  .card-poster img { width: 100%; height: 100%; object-fit: cover; background: var(--mq-border); display: block; }
   .poster-placeholder {
-    width: 100%; aspect-ratio: 2/3; background: var(--mq-border); display: flex;
+    width: 100%; height: 100%; min-height: 160px; background: var(--mq-border); display: flex;
     align-items: center; justify-content: center; font-size: 2rem;
   }
   .card-menu-btn {
-    position: absolute; top: 0.5rem; right: 0.5rem; width: 28px; height: 28px;
+    position: absolute; top: 0.5rem; right: 0.5rem; width: 28px; height: 28px; z-index: 2;
     background: rgba(15, 17, 21, 0.72); color: var(--mq-text); border: none;
     border-radius: var(--mq-radius-pill); font-size: 1.2rem; line-height: 1;
     display: flex; align-items: center; justify-content: center; padding: 0;
   }
   .card-menu-btn:hover { background: rgba(15, 17, 21, 0.9); filter: none; }
-  .card-body { padding: var(--mq-space-md); display: flex; flex-direction: column; gap: var(--mq-space-md); flex: 1; }
+  .card-body {
+    padding: var(--mq-space-md); padding-right: calc(28px + var(--mq-space-md) + var(--mq-space-xs));
+    display: flex; flex-direction: column; gap: var(--mq-space-md); flex: 1; min-width: 0;
+  }
   /* Titel/Meta/Erscheinungshinweis/Genre gehoeren als "Kopfzeile" optisch
      enger zusammen als die uebrigen, unabhaengigen Funktionsgruppen der
      Karte (Status, Verfuegbarkeit, Fortschritt, Bewertung) - daher ein
@@ -840,8 +863,8 @@ function renderCard(item) {
     <div class="card" data-id="${item.id}">
       <div class="card-poster">
         ${poster ? `<img src="${poster}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
-        <button class="card-menu-btn" data-action="toggle-menu" aria-haspopup="true" aria-expanded="false" aria-label="Mehr Optionen" title="Mehr Optionen">⋯</button>
       </div>
+      <button class="card-menu-btn" data-action="toggle-menu" aria-haspopup="true" aria-expanded="false" aria-label="Mehr Optionen" title="Mehr Optionen">⋯</button>
       <div class="card-body">
         <div class="card-header">
           <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
