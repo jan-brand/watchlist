@@ -96,6 +96,12 @@ class WatchlistItem(SQLModel, table=True):
     release_date: Optional[str] = None
     release_notified: bool = Field(default=False)
 
+    # Minutes: for a movie, its total runtime; for a series, one episode's
+    # runtime (TMDb's episode_run_time) - the latter is what actually
+    # matters for "how long do I have right now", not the show's total
+    # length across every season. None if TMDb had no runtime on file.
+    runtime_minutes: Optional[int] = None
+
     # Only meaningful for media_type == "tv"; which season/episode the
     # account has last watched. None/None if not tracked.
     watched_season: Optional[int] = None
@@ -177,6 +183,7 @@ def _run_migrations() -> None:
                 "watched_season": "INTEGER",
                 "watched_episode": "INTEGER",
                 "is_shared": "BOOLEAN DEFAULT 0",
+                "runtime_minutes": "INTEGER",
             },
         )
         _ensure_columns(

@@ -161,6 +161,16 @@ async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:
 
     title = item.get("title") or item.get("name")
     date = item.get("release_date") or item.get("first_air_date") or ""
+
+    if media_type == "movie":
+        runtime_minutes = item.get("runtime") or None
+    else:
+        # episode_run_time is a list (TMDb sometimes has several historical
+        # values, e.g. a show that changed episode length between seasons) -
+        # the first entry is the best single "how long is one episode" guess.
+        episode_run_times = item.get("episode_run_time") or []
+        runtime_minutes = episode_run_times[0] if episode_run_times else None
+
     return {
         "tmdb_id": item["id"],
         "media_type": media_type,
@@ -171,6 +181,7 @@ async def get_details(media_type: str, tmdb_id: int) -> dict[str, Any]:
         "poster_url": _poster_url(item.get("poster_path")),
         "genres": [g["name"] for g in item.get("genres", []) if g.get("name")],
         "release_date": date or None,
+        "runtime_minutes": runtime_minutes,
     }
 
 

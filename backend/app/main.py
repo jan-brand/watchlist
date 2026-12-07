@@ -307,6 +307,7 @@ class WatchlistItemOut(BaseModel):
     notes: Optional[str]
     genres: list[str]
     release_date: Optional[str]
+    runtime_minutes: Optional[int]
     watched_season: Optional[int]
     watched_episode: Optional[int]
     is_shared: bool
@@ -342,6 +343,7 @@ def _to_out(item: WatchlistItem, added_by_username: Optional[str] = None) -> Wat
         notes=item.notes,
         genres=json.loads(item.genres_json) if item.genres_json else [],
         release_date=item.release_date,
+        runtime_minutes=item.runtime_minutes,
         watched_season=item.watched_season,
         watched_episode=item.watched_episode,
         is_shared=item.is_shared,
@@ -662,8 +664,9 @@ async def refresh_providers(
             details = await tmdb.get_details(item.media_type, item.tmdb_id)
             item.genres_json = json.dumps(details["genres"]) if details.get("genres") else None
             item.release_date = details.get("release_date")
+            item.runtime_minutes = details.get("runtime_minutes")
         except tmdb.TMDbError:
-            pass  # keep whatever genres/release_date we already had cached
+            pass  # keep whatever genres/release_date/runtime we already had cached
 
         session.add(item)
         session.commit()
@@ -775,7 +778,7 @@ def export_watchlist(
     # strings so the file opens cleanly in any spreadsheet app.
     fieldnames = [
         "id", "tmdb_id", "media_type", "title", "original_title", "year",
-        "status", "rating", "notes", "genres", "release_date",
+        "status", "rating", "notes", "genres", "release_date", "runtime_minutes",
         "watched_season", "watched_episode", "added_by_username", "added_at",
     ]
     buf = io.StringIO()

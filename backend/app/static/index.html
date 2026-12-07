@@ -479,6 +479,15 @@
         </div>
       </div>
       <div class="mq-field-group">
+        <div class="mq-label">Dauer</div>
+        <div class="filter-tabs" id="random-duration-filter">
+          <button data-rduration="" class="active">Alle</button>
+          <button data-rduration="30">Bis 30 Min</button>
+          <button data-rduration="60">Bis 1 Std</button>
+          <button data-rduration="120">Bis 2 Std</button>
+        </div>
+      </div>
+      <div class="mq-field-group">
         <div class="mq-label">Genre</div>
         <div class="filter-tabs" id="random-genre-chips"></div>
       </div>
@@ -929,6 +938,7 @@ document.getElementById("sort-select").addEventListener("change", (e) => {
 let randomStatusFilter = "geplant";
 let randomTypeFilter = "";
 let randomGenreFilter = null;
+let randomDurationFilter = null; // null = alle, sonst max. Minuten
 let currentRandomPick = null;
 
 function randomCandidates() {
@@ -936,7 +946,21 @@ function randomCandidates() {
   if (randomStatusFilter !== "alle") items = items.filter(i => i.status === randomStatusFilter);
   if (randomTypeFilter) items = items.filter(i => i.media_type === randomTypeFilter);
   if (randomGenreFilter) items = items.filter(i => (i.genres || []).includes(randomGenreFilter));
+  if (randomDurationFilter) {
+    // Eintraege ohne bekannte Dauer (z.B. aelter/noch nie aktualisiert) nicht
+    // ausschliessen, sonst verschwindet bei vielen Alt-Eintraegen fast alles.
+    items = items.filter(i => !i.runtime_minutes || i.runtime_minutes <= randomDurationFilter);
+  }
   return items;
+}
+
+function durationText(item) {
+  if (!item.runtime_minutes) return null;
+  if (item.media_type === "tv") return `~${item.runtime_minutes} Min/Episode`;
+  const h = Math.floor(item.runtime_minutes / 60);
+  const m = item.runtime_minutes % 60;
+  if (h === 0) return `${m} Min`;
+  return m === 0 ? `${h} Std` : `${h} Std ${m} Min`;
 }
 
 function renderRandomGenreChips() {
@@ -967,7 +991,9 @@ function renderRandomPick(item) {
     placeholder.style.display = "flex";
   }
   document.getElementById("random-pick-title").textContent = item.title + (item.year ? ` (${item.year})` : "");
-  document.getElementById("random-pick-meta").textContent = `${metaLine(item)} · ${STATUS_LABELS[item.status] || item.status}`;
+  const dur = durationText(item);
+  document.getElementById("random-pick-meta").textContent =
+    `${metaLine(item)} · ${STATUS_LABELS[item.status] || item.status}${dur ? " · " + dur : ""}`;
   document.getElementById("random-pick-genres").innerHTML = genreBadges(item.genres);
   document.getElementById("random-pick-providers").innerHTML = providerBadges(item);
   document.getElementById("random-pick-mark-watching").style.display = item.status === "schaue" ? "none" : "inline-block";
@@ -1015,6 +1041,12 @@ document.querySelectorAll("#random-type-filter button").forEach(btn => {
   btn.addEventListener("click", () => {
     randomTypeFilter = btn.dataset.rtype;
     document.querySelectorAll("#random-type-filter button").forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
+document.querySelectorAll("#random-duration-filter button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    randomDurationFilter = btn.dataset.rduration ? parseInt(btn.dataset.rduration, 10) : null;
+    document.querySelectorAll("#random-duration-filter button").forEach(b => b.classList.toggle("active", b === btn));
   });
 });
 
