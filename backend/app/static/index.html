@@ -79,15 +79,8 @@
     width: 100%; height: 100%; background: var(--mq-border); display: flex;
     align-items: center; justify-content: center; font-size: 2rem;
   }
-  .card-menu-btn {
-    position: absolute; top: 0.5rem; right: 0.5rem; width: 28px; height: 28px; z-index: 2;
-    background: rgba(15, 17, 21, 0.72); color: var(--mq-text); border: none;
-    border-radius: var(--mq-radius-pill); font-size: 1.2rem; line-height: 1;
-    display: flex; align-items: center; justify-content: center; padding: 0;
-  }
-  .card-menu-btn:hover { background: rgba(15, 17, 21, 0.9); filter: none; }
   .card-body {
-    padding: var(--mq-space-md); padding-right: calc(28px + var(--mq-space-md) + var(--mq-space-xs));
+    padding: var(--mq-space-md);
     display: flex; flex-direction: column; gap: var(--mq-space-md); flex: 1; min-width: 0;
   }
   /* Titel/Meta/Erscheinungshinweis/Genre gehoeren als "Kopfzeile" optisch
@@ -867,11 +860,10 @@ function renderCard(item) {
     : "";
 
   return `
-    <div class="card" data-id="${item.id}">
+    <div class="card" data-id="${item.id}" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Weitere Optionen fuer ${item.title}">
       <div class="card-poster">
         ${poster ? `<img src="${poster}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
       </div>
-      <button class="card-menu-btn" data-action="toggle-menu" aria-haspopup="true" aria-expanded="false" aria-label="Mehr Optionen" title="Mehr Optionen">⋯</button>
       <div class="card-body">
         <div class="card-header">
           <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
@@ -936,11 +928,10 @@ function openPopover(card) {
   if (openPopoverCard === card) return;
   if (openPopoverCard && openPopoverCard !== card) closeOpenPopover();
   const popoverEl = card.querySelector(".card-popover");
-  const menuBtn = card.querySelector('[data-action="toggle-menu"]');
   if (!popoverEl) return;
   popoverEl.hidden = false;
   card.classList.add("popover-open");
-  if (menuBtn) menuBtn.setAttribute("aria-expanded", "true");
+  card.setAttribute("aria-expanded", "true");
   if (popoverBackdrop) popoverBackdrop.classList.add("active");
   openPopoverCard = card;
 }
@@ -948,10 +939,9 @@ function openPopover(card) {
 function closeOpenPopover() {
   if (!openPopoverCard) return;
   const popover = openPopoverCard.querySelector(".card-popover");
-  const menuBtn = openPopoverCard.querySelector('[data-action="toggle-menu"]');
   if (popover) popover.hidden = true;
   openPopoverCard.classList.remove("popover-open");
-  if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+  openPopoverCard.setAttribute("aria-expanded", "false");
   if (popoverBackdrop) popoverBackdrop.classList.remove("active");
   openPopoverCard = null;
 }
@@ -968,9 +958,9 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && openPopoverCard) {
-    const menuBtn = openPopoverCard.querySelector('[data-action="toggle-menu"]');
+    const card = openPopoverCard;
     closeOpenPopover();
-    if (menuBtn) menuBtn.focus();
+    card.focus();
   }
 });
 
@@ -978,28 +968,26 @@ function attachCardHandlers() {
   document.querySelectorAll("#watchlist .card").forEach(card => {
     const id = parseInt(card.dataset.id, 10);
 
-    const menuBtn = card.querySelector('[data-action="toggle-menu"]');
-    const popoverEl = card.querySelector(".card-popover");
-    if (menuBtn && popoverEl) {
-      menuBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (openPopoverCard === card) closeOpenPopover();
-        else openPopover(card);
-      });
-    }
     const closeBtn = card.querySelector('[data-action="close-popover"]');
     if (closeBtn) closeBtn.addEventListener("click", (e) => { e.stopPropagation(); closeOpenPopover(); });
 
-    // Klick auf die Karte als Ganzes oeffnet ebenfalls die Popover - ausser
-    // der Klick betrifft ein eigenstaendig interaktives Element (Status-
-    // Pills, Sterne, Staffel/Folge-Stepper, den Menuebutton oder die
-    // Popover selbst), das seine eigene Aktion hat und nicht zusaetzlich
-    // die Popover oeffnen soll.
+    // Die Karte als Ganzes ist der Oeffnen-Ausloeser (kein separater "⋯"-
+    // Button mehr) - per Klick, oder per Tastatur mit Enter/Leertaste,
+    // wenn die Karte selbst den Fokus hat (tabindex="0"). Ausnahme: ein
+    // eigenstaendig interaktives Element (Status-Pills, Sterne, Staffel/
+    // Folge-Stepper, die Popover selbst) hat seine eigene Aktion und soll
+    // nicht zusaetzlich die Popover oeffnen.
     card.addEventListener("click", (e) => {
       if (e.target.closest(".card-popover")) return;
-      if (e.target.closest('[data-action="toggle-menu"]')) return;
       if (e.target.closest(".status-btn, .stars, .episode-stepper")) return;
       openPopover(card);
+    });
+    card.addEventListener("keydown", (e) => {
+      if (e.target !== card) return; // Tasteneingaben in verschachtelten Buttons/Feldern nicht abfangen
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openPopover(card);
+      }
     });
 
     card.querySelectorAll('[data-action="status"]').forEach(btn => {
