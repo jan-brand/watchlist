@@ -37,10 +37,15 @@
   }
   .card {
     background: var(--card); border-radius: var(--mq-radius-lg);
-    display: flex; flex-direction: column; position: relative;
+    display: flex; flex-direction: column; position: relative; cursor: pointer;
     transition: transform var(--mq-dur-base) var(--mq-ease), box-shadow var(--mq-dur-base) var(--mq-ease);
   }
   .card:hover { transform: translateY(-3px); box-shadow: var(--mq-shadow-card-hover); }
+  /* Waehrend die Popover offen ist, darf die Karte sich nicht mehr heben:
+     ein transform auf .card wuerde fuer die darin verschachtelte, fixed
+     positionierte Popover einen neuen Containing Block aufmachen und sie
+     aus der Bildschirmmitte reissen. */
+  .card.popover-open { transform: none !important; }
   .card-poster { position: relative; overflow: hidden; border-radius: var(--mq-radius-lg) var(--mq-radius-lg) 0 0; }
   .card-poster img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--mq-border); display: block; }
   .poster-placeholder {
@@ -62,13 +67,27 @@
      Regions-Check, Vorschlagen, Entfernen) - haelt die Karte selbst knapp
      und uebersichtlich, alles Weitere ist einen Klick entfernt. */
   .card-popover {
-    position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 30;
-    width: 300px; max-width: calc(100vw - 2rem); max-height: 70vh; overflow-y: auto;
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 31;
+    width: 360px; max-width: calc(100vw - 2rem); max-height: 80vh; overflow-y: auto;
     background: var(--card); border: 1px solid var(--mq-border); border-radius: var(--mq-radius-lg);
-    padding: 0.9rem; box-shadow: var(--mq-shadow-popover);
+    padding: 1rem; box-shadow: var(--mq-shadow-popover);
     display: flex; flex-direction: column; gap: 0.6rem;
+    cursor: default;
   }
   .card-popover[hidden] { display: none; }
+  .popover-close-btn {
+    position: absolute; top: 0.6rem; right: 0.6rem; width: 26px; height: 26px;
+    background: var(--mq-sunken); color: var(--text); border: none; border-radius: var(--mq-radius-pill);
+    font-size: 1rem; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .popover-title { font-weight: 600; font-size: 1rem; padding-right: 1.8rem; }
+
+  /* Abgedunkelter Hintergrund hinter der zentrierten Popover - macht den
+     modalen Charakter sichtbar und schliesst die Popover bei Klick. */
+  #popover-backdrop {
+    position: fixed; inset: 0; background: rgba(5, 6, 9, 0.6); z-index: 29; display: none;
+  }
+  #popover-backdrop.active { display: block; }
   .popover-section { display: flex; flex-direction: column; gap: 0.35rem; }
   .popover-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
   .popover-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
@@ -97,9 +116,14 @@
   }
   .status-btn.active { background: var(--accent); color: #0f1115; }
 
-  /* Star rating */
+  /* Star rating - mit Beschriftung ("Bewertung") und sichtbarem Zahlenwert
+     statt nur nackter Sterne-Icons ohne jeden Kontext. */
+  .rating-group { display: flex; align-items: center; gap: 0.5rem; }
+  .rating-group-label { font-size: 0.75rem; color: var(--muted); }
+  .rating-value { font-size: 0.75rem; color: var(--muted); margin-left: auto; }
   .stars { display: flex; gap: 0.15rem; cursor: pointer; }
-  .star { font-size: 1.1rem; color: #3a3f4a; }
+  .star { font-size: 1.1rem; color: #3a3f4a; transition: color var(--mq-dur-fast) var(--mq-ease), transform var(--mq-dur-fast) var(--mq-ease); }
+  .star:hover { transform: scale(1.15); }
   .star.filled { color: var(--mq-warning-text); }
 
   /* Filter tabs above watchlist grid */
@@ -154,9 +178,30 @@
   .release-hint { font-size: 0.78rem; color: var(--muted); }
   .release-hint.upcoming { color: var(--mq-warning-text); }
 
-  /* Episode progress (TV only) */
-  .episode-row { display: flex; gap: 0.4rem; align-items: center; font-size: 0.78rem; color: var(--muted); }
-  .episode-row input { width: 55px; padding: 0.3rem 0.4rem; font-size: 0.8rem; }
+  /* Episode progress (TV only) - eigenes Stepper-Widget statt nackter
+     <input type=number> mit Browser-Spinner, mit klarer Beschriftung
+     statt eines Textfragments ("Staffel [ ] Folge [ ] zuletzt geschaut"). */
+  .episode-stepper { display: flex; flex-direction: column; gap: 0.35rem; }
+  .episode-stepper-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .episode-stepper-fields { display: flex; gap: 0.9rem; }
+  .episode-field { display: flex; flex-direction: column; gap: 0.25rem; }
+  .episode-field-label { font-size: 0.75rem; color: var(--muted); }
+  .stepper {
+    display: flex; align-items: stretch; background: var(--mq-sunken);
+    border: 1px solid var(--mq-border); border-radius: var(--mq-radius-md); overflow: hidden;
+  }
+  .stepper-btn {
+    background: none; color: var(--text); border: none; width: 26px; padding: 0;
+    font-size: 1rem; font-weight: 700; line-height: 1; border-radius: 0; cursor: pointer;
+  }
+  .stepper-btn:hover { background: var(--mq-border); filter: none; }
+  .stepper-input {
+    width: 2.6em; border: none; background: none; text-align: center; padding: 0.3rem 0.1rem;
+    font-size: 0.85rem; font-weight: 600; -moz-appearance: textfield;
+  }
+  .stepper-input::-webkit-outer-spin-button, .stepper-input::-webkit-inner-spin-button {
+    -webkit-appearance: none; margin: 0;
+  }
 
   /* "Was soll ich heute schauen?" random-pick panel */
   #random-pick-panel {
@@ -433,6 +478,9 @@
   </div>
 </div>
 
+<!-- Abgedunkelter Hintergrund hinter der zentral eingeblendeten Karten-Popover -->
+<div id="popover-backdrop"></div>
+
 <script>
 const API_BASE = ""; // same origin
 const STATUSES = ["geplant", "schaue", "fertig"];
@@ -614,12 +662,18 @@ function providerBadges(providers) {
 }
 
 function starRow(itemId, rating) {
-  let html = `<div class="stars" data-id="${itemId}">`;
+  let stars = "";
   for (let i = 1; i <= 5; i++) {
-    html += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}">★</span>`;
+    const label = i === 1 ? "1 Stern" : `${i} Sterne`;
+    stars += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}" role="radio" aria-checked="${rating === i}" title="${label}">★</span>`;
   }
-  html += "</div>";
-  return html;
+  const valueText = rating > 0 ? `${rating}/5` : "Keine Bewertung";
+  return `
+    <div class="rating-group">
+      <span class="rating-group-label">Bewertung</span>
+      <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
+      <span class="rating-value">${valueText}</span>
+    </div>`;
 }
 
 function updateExportLinks() {
@@ -745,11 +799,22 @@ function metaLine(item) {
 
 function episodeRow(item) {
   if (item.media_type !== "tv") return "";
+  const stepper = (cls, label, value) => `
+    <div class="episode-field">
+      <span class="episode-field-label">${label}</span>
+      <div class="stepper">
+        <button type="button" class="stepper-btn" data-step="-1" tabindex="-1" aria-label="${label} verringern">−</button>
+        <input type="number" min="0" inputmode="numeric" class="${cls} stepper-input" value="${value ?? ""}" aria-label="${label}, zuletzt geschaut">
+        <button type="button" class="stepper-btn" data-step="1" tabindex="-1" aria-label="${label} erhoehen">+</button>
+      </div>
+    </div>`;
   return `
-    <div class="episode-row">
-      Staffel <input type="number" min="0" class="watched-season" value="${item.watched_season ?? ""}">
-      Folge <input type="number" min="0" class="watched-episode" value="${item.watched_episode ?? ""}">
-      zuletzt geschaut
+    <div class="episode-stepper">
+      <div class="episode-stepper-label">Zuletzt geschaut</div>
+      <div class="episode-stepper-fields">
+        ${stepper("watched-season", "Staffel", item.watched_season)}
+        ${stepper("watched-episode", "Folge", item.watched_episode)}
+      </div>
     </div>`;
 }
 
@@ -784,7 +849,9 @@ function renderCard(item) {
         <div>${providerBadges(item.providers)}</div>
         ${starRow(item.id, item.rating || 0)}
       </div>
-      <div class="card-popover" hidden>
+      <div class="card-popover" hidden role="dialog" aria-label="Weitere Optionen fuer ${item.title}">
+        <div class="popover-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
+        <button type="button" class="popover-close-btn" data-action="close-popover" aria-label="Schliessen" title="Schliessen">✕</button>
         <div class="popover-section">
           <div class="popover-label">Notizen</div>
           <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
@@ -820,14 +887,39 @@ function renderCard(item) {
 // ihre Popover offen hat (oder null), damit Aussen-Klick/Escape/ein
 // anderes Oeffnen sie zuverlaessig wieder schliessen koennen.
 let openPopoverCard = null;
+const popoverBackdrop = document.getElementById("popover-backdrop");
+
+// Oeffnet die Popover einer Karte zentral auf dem Bildschirm (per CSS
+// position:fixed + translate(-50%,-50%)) und schliesst dabei automatisch
+// eine evtl. andere offene Popover. Erneuter Aufruf fuer die bereits
+// offene Karte ist ein No-Op, damit z.B. ein Klick in die Kartenflaeche
+// waehrend die Popover schon offen ist nichts kaputt macht.
+function openPopover(card) {
+  if (openPopoverCard === card) return;
+  if (openPopoverCard && openPopoverCard !== card) closeOpenPopover();
+  const popoverEl = card.querySelector(".card-popover");
+  const menuBtn = card.querySelector('[data-action="toggle-menu"]');
+  if (!popoverEl) return;
+  popoverEl.hidden = false;
+  card.classList.add("popover-open");
+  if (menuBtn) menuBtn.setAttribute("aria-expanded", "true");
+  if (popoverBackdrop) popoverBackdrop.classList.add("active");
+  openPopoverCard = card;
+}
 
 function closeOpenPopover() {
   if (!openPopoverCard) return;
   const popover = openPopoverCard.querySelector(".card-popover");
   const menuBtn = openPopoverCard.querySelector('[data-action="toggle-menu"]');
   if (popover) popover.hidden = true;
+  openPopoverCard.classList.remove("popover-open");
   if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+  if (popoverBackdrop) popoverBackdrop.classList.remove("active");
   openPopoverCard = null;
+}
+
+if (popoverBackdrop) {
+  popoverBackdrop.addEventListener("click", () => closeOpenPopover());
 }
 
 document.addEventListener("click", (e) => {
@@ -853,17 +945,24 @@ function attachCardHandlers() {
     if (menuBtn && popoverEl) {
       menuBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const isOpen = !popoverEl.hidden;
-        if (openPopoverCard && openPopoverCard !== card) closeOpenPopover();
-        if (isOpen) {
-          closeOpenPopover();
-        } else {
-          popoverEl.hidden = false;
-          menuBtn.setAttribute("aria-expanded", "true");
-          openPopoverCard = card;
-        }
+        if (openPopoverCard === card) closeOpenPopover();
+        else openPopover(card);
       });
     }
+    const closeBtn = card.querySelector('[data-action="close-popover"]');
+    if (closeBtn) closeBtn.addEventListener("click", (e) => { e.stopPropagation(); closeOpenPopover(); });
+
+    // Klick auf die Karte als Ganzes oeffnet ebenfalls die Popover - ausser
+    // der Klick betrifft ein eigenstaendig interaktives Element (Status-
+    // Pills, Sterne, Staffel/Folge-Stepper, den Menuebutton oder die
+    // Popover selbst), das seine eigene Aktion hat und nicht zusaetzlich
+    // die Popover oeffnen soll.
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".card-popover")) return;
+      if (e.target.closest('[data-action="toggle-menu"]')) return;
+      if (e.target.closest(".status-btn, .stars, .episode-stepper")) return;
+      openPopover(card);
+    });
 
     card.querySelectorAll('[data-action="status"]').forEach(btn => {
       btn.addEventListener("click", () => setStatus(id, btn.dataset.status));
@@ -905,6 +1004,17 @@ function attachCardHandlers() {
     const episodeInput = card.querySelector(".watched-episode");
     if (seasonInput) seasonInput.addEventListener("change", () => saveEpisodeProgress(id, seasonInput, episodeInput));
     if (episodeInput) episodeInput.addEventListener("change", () => saveEpisodeProgress(id, seasonInput, episodeInput));
+
+    // +/- Stepper-Buttons: Wert anpassen und wie bei manueller Eingabe speichern.
+    card.querySelectorAll(".stepper-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const input = btn.parentElement.querySelector(".stepper-input");
+        const step = parseInt(btn.dataset.step, 10);
+        const current = input.value === "" ? 0 : parseInt(input.value, 10);
+        input.value = Math.max(0, current + step);
+        saveEpisodeProgress(id, seasonInput, episodeInput);
+      });
+    });
   });
 }
 
