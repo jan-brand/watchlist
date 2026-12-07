@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, type CommonRegionProviders, type SearchResult, type Status, type WatchProviders, type WatchlistItem } from '../api';
 import { StarRating } from './StarRating';
 import { ProviderBadges } from './ProviderBadges';
@@ -163,6 +163,15 @@ export function ItemCard({
     }
   }
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const upcoming = releaseHint(item);
 
   return (
@@ -250,110 +259,120 @@ export function ItemCard({
       )}
 
         {open && (
-          <div className="details">
-            {item.overview && <p className="overview">{item.overview}</p>}
-            {item.genres.length > 0 && <div className="genres">{item.genres.join(' · ')}</div>}
-
-            <label className="notes-field">
-              Notizen
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => void saveNotes()} rows={2} />
-            </label>
-
-            <div className="detail-actions">
-              <button type="button" onClick={() => void refresh()} disabled={busy}>
-                {busy ? 'Aktualisiere...' : 'Verfuegbarkeit aktualisieren'}
-              </button>
-              <button type="button" onClick={() => void checkCommonRegions()}>
-                {regionResults ? 'Laender ausblenden' : 'In gaengigen Laendern pruefen'}
-              </button>
-              <button type="button" onClick={() => void loadTrailer()}>Trailer</button>
-              <button type="button" onClick={() => void loadSimilar()}>
-                {similar ? 'Aehnliche ausblenden' : 'Aehnliche Titel'}
-              </button>
-              <button type="button" className="remove" onClick={() => onRemove(item.id)}>Entfernen</button>
-            </div>
-
-            {otherUsers.length > 0 && (
-              <div className="suggest-row">
-                <select value={suggestTarget} onChange={(e) => setSuggestTarget(e.target.value)} aria-label="Vorschlagen an">
-                  {otherUsers.map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => void suggestToUser()}>Vorschlagen</button>
-                {suggestStatus && (
-                  <span className={suggestStatus.ok ? 'saved-hint' : 'error'}>{suggestStatus.text}</span>
-                )}
+          <div className="details-overlay" onClick={() => setOpen(false)}>
+            <div className="details-popover" onClick={(e) => e.stopPropagation()}>
+              <div className="details-popover-header">
+                <span className="details-popover-title">{item.title}{item.year ? ` (${item.year})` : ''}</span>
+                <button type="button" className="details-popover-close" aria-label="Schliessen" onClick={() => setOpen(false)}>
+                  ×
+                </button>
               </div>
-            )}
+              <div className="details">
+                {item.overview && <p className="overview">{item.overview}</p>}
+                {item.genres.length > 0 && <div className="genres">{item.genres.join(' · ')}</div>}
 
-            <div className="region-search">
-              <input
-                type="text"
-                placeholder="z.B. US"
-                maxLength={2}
-                value={regionCode}
-                onChange={(e) => setRegionCode(e.target.value)}
-                aria-label="Laendercode"
-              />
-              <button type="button" onClick={() => void checkSingleRegion()}>Andere Region pruefen</button>
-            </div>
-            {singleRegionResult && (
-              <p className="region-results-single">
-                {singleRegionResult.available === false
-                  ? 'In dieser Region nicht verfuegbar.'
-                  : [...(singleRegionResult.flatrate ?? []), ...(singleRegionResult.free ?? []), ...(singleRegionResult.ads ?? []), ...(singleRegionResult.rent ?? []), ...(singleRegionResult.buy ?? [])]
-                      .map((p) => p.name)
-                      .filter((v, i, arr) => arr.indexOf(v) === i)
-                      .join(', ') || 'Keine Anbieter gefunden.'}
-              </p>
-            )}
+                <label className="notes-field">
+                  Notizen
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => void saveNotes()} rows={2} />
+                </label>
 
-            {trailerKey !== undefined && (
-              <div className="trailer">
-                {trailerKey ? (
-                  <iframe
-                    width="100%"
-                    height="200"
-                    src={`https://www.youtube.com/embed/${trailerKey}`}
-                    title="Trailer"
-                    allowFullScreen
-                  />
-                ) : (
-                  <p>Kein Trailer gefunden.</p>
-                )}
-              </div>
-            )}
+                <div className="detail-actions">
+                  <button type="button" onClick={() => void refresh()} disabled={busy}>
+                    {busy ? 'Aktualisiere...' : 'Verfuegbarkeit aktualisieren'}
+                  </button>
+                  <button type="button" onClick={() => void checkCommonRegions()}>
+                    {regionResults ? 'Laender ausblenden' : 'In gaengigen Laendern pruefen'}
+                  </button>
+                  <button type="button" onClick={() => void loadTrailer()}>Trailer</button>
+                  <button type="button" onClick={() => void loadSimilar()}>
+                    {similar ? 'Aehnliche ausblenden' : 'Aehnliche Titel'}
+                  </button>
+                  <button type="button" className="remove" onClick={() => onRemove(item.id)}>Entfernen</button>
+                </div>
 
-            {regionResults && (
-              <ul className="region-results">
-                {regionResults.map((r) => {
-                  const names = [...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? []), ...(r.rent ?? []), ...(r.buy ?? [])].map((x) => x.name);
-                  return (
-                    <li key={r.label}>
-                      <strong>{r.label}:</strong> {names.length ? [...new Set(names)].join(', ') : 'nicht verfuegbar'}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {similar && (
-              <div className="grid similar-grid">
-                {similar.length === 0 && <p>Keine aehnlichen Titel gefunden.</p>}
-                {similar.map((r) => (
-                  <div className="card search-result" key={`${r.media_type}-${r.tmdb_id}`}>
-                    {r.poster_url ? <img className="poster" src={r.poster_url} alt="" /> : null}
-                    <div className="card-body">
-                      <div className="title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
-                      <button type="button" onClick={() => void addSimilar(r)}>Hinzufuegen</button>
-                    </div>
+                {otherUsers.length > 0 && (
+                  <div className="suggest-row">
+                    <select value={suggestTarget} onChange={(e) => setSuggestTarget(e.target.value)} aria-label="Vorschlagen an">
+                      {otherUsers.map((u) => (
+                        <option key={u} value={u}>{u}</option>
+                      ))}
+                    </select>
+                    <button type="button" onClick={() => void suggestToUser()}>Vorschlagen</button>
+                    {suggestStatus && (
+                      <span className={suggestStatus.ok ? 'saved-hint' : 'error'}>{suggestStatus.text}</span>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
+                )}
 
-            {error && <p className="error">{error}</p>}
+                <div className="region-search">
+                  <input
+                    type="text"
+                    placeholder="z.B. US"
+                    maxLength={2}
+                    value={regionCode}
+                    onChange={(e) => setRegionCode(e.target.value)}
+                    aria-label="Laendercode"
+                  />
+                  <button type="button" onClick={() => void checkSingleRegion()}>Andere Region pruefen</button>
+                </div>
+                {singleRegionResult && (
+                  <p className="region-results-single">
+                    {singleRegionResult.available === false
+                      ? 'In dieser Region nicht verfuegbar.'
+                      : [...(singleRegionResult.flatrate ?? []), ...(singleRegionResult.free ?? []), ...(singleRegionResult.ads ?? []), ...(singleRegionResult.rent ?? []), ...(singleRegionResult.buy ?? [])]
+                          .map((p) => p.name)
+                          .filter((v, i, arr) => arr.indexOf(v) === i)
+                          .join(', ') || 'Keine Anbieter gefunden.'}
+                  </p>
+                )}
+
+                {trailerKey !== undefined && (
+                  <div className="trailer">
+                    {trailerKey ? (
+                      <iframe
+                        width="100%"
+                        height="200"
+                        src={`https://www.youtube.com/embed/${trailerKey}`}
+                        title="Trailer"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <p>Kein Trailer gefunden.</p>
+                    )}
+                  </div>
+                )}
+
+                {regionResults && (
+                  <ul className="region-results">
+                    {regionResults.map((r) => {
+                      const names = [...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? []), ...(r.rent ?? []), ...(r.buy ?? [])].map((x) => x.name);
+                      return (
+                        <li key={r.label}>
+                          <strong>{r.label}:</strong> {names.length ? [...new Set(names)].join(', ') : 'nicht verfuegbar'}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {similar && (
+                  <div className="grid similar-grid">
+                    {similar.length === 0 && <p>Keine aehnlichen Titel gefunden.</p>}
+                    {similar.map((r) => (
+                      <div className="card search-result" key={`${r.media_type}-${r.tmdb_id}`}>
+                        {r.poster_url ? <img className="poster" src={r.poster_url} alt="" /> : null}
+                        <div className="card-body">
+                          <div className="title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
+                          <button type="button" onClick={() => void addSimilar(r)}>Hinzufuegen</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {error && <p className="error">{error}</p>}
+              </div>
+            </div>
           </div>
         )}
     </div>
