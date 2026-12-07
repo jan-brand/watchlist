@@ -11,29 +11,33 @@
     max-width: 92vw;
     padding: 0.75rem;
   }
-  h2 { font-size: 1rem; margin: 0 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
+  h2 { font-size: 1rem; margin: 0 0 0.5rem 0; display: flex; align-items: baseline; }
   #not-configured { color: var(--accent); font-size: 0.85rem; }
   .search-row { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
   input[type=text], input[type=password] {
     flex: 1; padding: 0.4rem 0.6rem; font-size: 0.85rem; width: 100%;
   }
   button { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
-  #results { display: flex; flex-direction: column; gap: 0.4rem; max-height: 360px; overflow-y: auto; }
+  #results { display: flex; flex-direction: column; gap: 0.5rem; max-height: 360px; overflow-y: auto; overflow-x: hidden; }
+  /* Poster+Text oben, Button als eigene volle Zeile darunter - bei 320px
+     Popup-Breite ist neben Poster und Titel schlicht nicht genug Platz fuer
+     einen gleichzeitig danebenstehenden Button mit vollem Textlabel, ohne
+     dass er abgeschnitten wird. */
   .result {
-    display: flex; gap: 0.5rem; background: var(--card-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem;
-    align-items: center;
+    display: flex; flex-direction: column; gap: 0.4rem; background: var(--card-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem;
   }
+  .result-top { display: flex; gap: 0.5rem; align-items: center; min-width: 0; }
   .result img { width: 36px; height: 54px; object-fit: cover; border-radius: 3px; background: var(--placeholder-bg); flex-shrink: 0; }
   .result .meta { flex: 1; min-width: 0; }
   .result .title { font-family: 'Source Serif 4', Georgia, serif; font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .result .sub { font-size: 0.72rem; color: var(--muted); }
-  .result button { flex-shrink: 0; font-size: 0.72rem; padding: 0.3rem 0.5rem; }
-  .result button.added { background: var(--ink); color: var(--on-ink); border-color: var(--ink); cursor: default; }
+  .result .add-btn { width: 100%; font-size: 0.75rem; padding: 0.35rem 0.5rem; }
+  .result .add-btn.added { background: var(--ink); color: var(--on-ink); border-color: var(--ink); cursor: default; }
   #status { font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; min-height: 1.1em; }
   #open-watchlist { display: block; margin-top: 0.6rem; text-align: center; font-size: 0.78rem; text-decoration: underline; text-underline-offset: 2px; }
   #login-form, #totp-form { display: flex; flex-direction: column; gap: 0.5rem; }
   #login-error, #totp-error { color: var(--accent); font-size: 0.78rem; min-height: 1.1em; }
-  #current-user { font-size: 0.72rem; color: var(--muted); font-weight: normal; }
+  #current-user { font-size: 0.72rem; color: var(--muted); font-weight: normal; margin-left: 0.5rem; }
   #logout-link { color: var(--muted); font-size: 0.72rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 </style>
 </head>

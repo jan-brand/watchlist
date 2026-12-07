@@ -49,6 +49,9 @@ function renderResult(item) {
   const div = document.createElement("div");
   div.className = "result";
 
+  const top = document.createElement("div");
+  top.className = "result-top";
+
   let poster;
   if (item.poster_url) {
     poster = document.createElement("img");
@@ -73,10 +76,12 @@ function renderResult(item) {
   meta.appendChild(subEl);
 
   const btn = document.createElement("button");
+  btn.className = "add-btn";
   btn.textContent = "Hinzufuegen";
 
-  div.appendChild(poster);
-  div.appendChild(meta);
+  top.appendChild(poster);
+  top.appendChild(meta);
+  div.appendChild(top);
   div.appendChild(btn);
 
   btn.addEventListener("click", async () => {
@@ -187,6 +192,11 @@ async function doLogout() {
 async function enterMain(username) {
   const { backendUrl } = await getConfig();
   document.getElementById("current-user").textContent = username ? `(${username})` : "";
+  // Immer als eigenes Flex-Element behandeln (nie direkt an "Watchlist"
+  // anschliessend), damit garantiert sichtbarer Abstand bleibt, auch falls
+  // der umgebende h2 aus irgendeinem Grund mal nicht als Flex-Container
+  // gerendert wird (z.B. sehr alte Firefox-Versionen ohne volle CSS-
+  // Unterstuetzung fuer verschachtelte Flex-Kontexte in Popups).
   document.getElementById("open-watchlist").href = backendUrl + "/";
   showState("main");
 
