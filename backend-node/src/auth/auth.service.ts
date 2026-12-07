@@ -35,8 +35,37 @@ export class AuthService {
     return bcrypt.hash(password, 12);
   }
 
-  async verifyPassword(password: string, hash: string): Promise<boolean> {
-    return bcrypt.compare(password, hash);
+  // Erkennt das Format "<salt-hex>$<derived-hex>" der alten Python-App
+  // (PBKDF2-HMAC-SHA256, siehe backend/app/auth.py), im Unterschied zu
+  // einem bcrypt-Hash (startet mit "$2a$"/"$2b$" und hat beim Splitten an
+  // "$" mehr als zwei Teile, der erste davon leer).
+  private isLegacyPbkdf2Hash(hash: string): boolean {
+    const parts = hash.split('$');
+    return parts.length === 2 && /^[0-9a-f]+$/i.test(parts[0]) && /^[0-9a-f]+$/i.test(parts[1]);
+  }
+
+  private verifyLegacyPbkdf2(password: string, hash: string): boolean {
+    const [saltHex, derivedHex] = hash.split('$');
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(derivedHex, 'hex');
+    const derived = crypto.pbkdf2Sync(password, salt, 200_000, expected.length, 'sha256');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  }
+
+  // Nimmt den ganzen User (nicht nur den Hash), damit ein noch aus der
+  // Python-Migration stammender PBKDF2-Hash bei richtigem Passwort
+  // transparent auf bcrypt umgestellt werden kann - bestehende Passwoerter
+  // funktionieren so sofort weiter, ohne Reset.
+  async verifyPassword(password: string, user: User): Promise<boolean> {
+    if (this.isLegacyPbkdf2Hash(user.passwordHash)) {
+      const ok = this.verifyLegacyPbkdf2(password, user.passwordHash);
+      if (ok) {
+        user.passwordHash = await this.hashPassword(password);
+        await this.users.save(user);
+      }
+      return ok;
+    }
+    return bcrypt.compare(password, user.passwordHash);
   }
 
   private async pruneExpired(): Promise<void> {

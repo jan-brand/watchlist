@@ -46,7 +46,7 @@ export class AuthController {
   @Post('login')
   async login(@Body() body: { username: string; password: string }, @Res({ passthrough: true }) res: Response) {
     const user = await this.users.findOne({ where: { username: body.username } });
-    if (!user || !(await this.auth.verifyPassword(body.password, user.passwordHash))) {
+    if (!user || !(await this.auth.verifyPassword(body.password, user))) {
       throw new UnauthorizedException('Benutzername oder Passwort falsch.');
     }
 
@@ -141,7 +141,7 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @Post('account/2fa/disable')
   async disable2fa(@Req() req: RequestWithUser, @Body() body: { password: string }) {
-    if (!(await this.auth.verifyPassword(body.password, req.user.passwordHash))) {
+    if (!(await this.auth.verifyPassword(body.password, req.user))) {
       throw new UnauthorizedException('Passwort falsch.');
     }
     req.user.totpEnabled = false;

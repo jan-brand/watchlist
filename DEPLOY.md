@@ -102,22 +102,36 @@ curl -s http://127.0.0.1:8000/api/health
 
 Erwartete Ausgabe: `{"status":"ok"}`
 
-## 6) Erstes Konto anlegen
+## 6) Konten und Daten
 
-Es gibt kein Registrierungsformular - Konten werden per CLI im Container
-angelegt (fragt das Passwort interaktiv ab, landet nie in der Shell-History):
+> **Stand Node/React-Rewrite:** Der Backend-Container ist jetzt NestJS
+> (`Dockerfile`/`docker-compose.yml` im Repo-Root), nicht mehr das
+> Python-Backend unter `backend/`. Die restlichen Abschnitte dieser Datei
+> (Apache-vHost, Troubleshooting) sind noch auf den alten Python-Container
+> zugeschnitten und werden noch ueberarbeitet - die Grundidee (Apache
+> reverse-proxied auf `127.0.0.1:8000`) bleibt aber identisch.
+
+### Bestehende Daten aus dem alten Python-Backend uebernehmen
+
+Beide Container nutzen dasselbe Docker-Volume (`watchlist_data` ->
+`/app/data`), die alte `watchlist.db` bleibt darin also einfach liegen,
+auch nachdem der neue Container darauf zugreift. Einmalig nach dem ersten
+`docker compose up -d --build` mit dem neuen Image:
 
 ```bash
-docker compose exec watchlist python -m app.manage create-user dein-name
+docker compose exec watchlist node scripts/migrate-from-python.mjs
 ```
 
-Weitere Konten (z.B. fuer Familie/Freunde), jedes mit eigener Watchlist:
+Das uebertraegt alle Konten (inkl. Passwort - der alte Hash funktioniert
+beim Login sofort weiter und wird im Hintergrund automatisch auf das neue
+Format umgestellt) und die komplette Watchlist. Noch nicht mit-migriert:
+Vorschlaege zwischen Konten (Feature existiert im neuen Backend noch
+nicht) - das Skript meldet das am Ende, falls vorhanden.
+
+### Neues Konto anlegen (ohne Python-Backend)
 
 ```bash
-docker compose exec watchlist python -m app.manage create-user <name>
-docker compose exec watchlist python -m app.manage list-users
-docker compose exec watchlist python -m app.manage set-password <name>
-docker compose exec watchlist python -m app.manage delete-user <name>
+docker compose exec watchlist node scripts/create-user.mjs <name> <passwort>
 ```
 
 ## 7) Apache-vHost + Zertifikat einrichten
