@@ -195,7 +195,7 @@ sich am Backend-Port etwas aendert.
 - **Login schlaegt mit "Benutzername oder Passwort falsch" fehl, obwohl
   alles stimmt**: meistens wurde Schritt 6 (Konto anlegen) noch nicht
   ausgefuehrt. Pruefen mit
-  `docker compose exec watchlist python -m app.manage list-users`.
+  `docker compose exec watchlist node scripts/list-users.mjs`.
 - **Alle Konten ploetzlich ausgeloggt**: Sessions sind in der Datenbank
   gespeichert und ueberleben einen Neustart/Update (`docker compose up -d
   --build`). Passiert es trotzdem, wurde entweder die 30-Tage-Session

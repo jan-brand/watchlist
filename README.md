@@ -34,8 +34,8 @@ was fuer einen produktiven Dauerbetrieb noch fehlt.
 ### Konten
 
 - Es gibt **kein** Registrierungsformular. Konten werden auf dem Server per
-  CLI angelegt (`docker compose exec watchlist python -m app.manage
-  create-user <name>`, siehe Schritt 3 unten).
+  CLI angelegt (`docker compose exec watchlist node scripts/create-user.mjs
+  <name> <passwort>`, siehe Schritt 3 unten).
 - Jedes Konto hat eine komplett eigene Watchlist - weder die Web-UI noch die
   Erweiterung zeigen Eintraege anderer Konten.
 - Login funktioniert fuer Web-UI und Erweiterung identisch (gleicher
@@ -159,8 +159,8 @@ nano .env   # TMDB_API_KEY eintragen (siehe Schritt 1 oben)
 docker compose up -d --build
 curl -s http://127.0.0.1:8000/api/health   # erwartet: {"status":"ok"}
 
-# 5) Erstes Konto anlegen (fragt interaktiv nach einem Passwort)
-docker compose exec watchlist python -m app.manage create-user dein-name
+# 5) Erstes Konto anlegen
+docker compose exec watchlist node scripts/create-user.mjs dein-name dein-passwort
 
 # 6) Apache-vHost + Zertifikat (Details & Troubleshooting in DEPLOY.md)
 sudo a2enmod proxy proxy_http headers
@@ -176,19 +176,25 @@ erreichbar.
 ### Weitere Konten anlegen (z.B. fuer Familie/Freunde)
 
 ```bash
-docker compose exec watchlist python -m app.manage create-user <name>
+docker compose exec watchlist node scripts/create-user.mjs <name> <passwort>
 ```
 
 Weitere Befehle:
 
 ```bash
-docker compose exec watchlist python -m app.manage list-users
-docker compose exec watchlist python -m app.manage set-password <name>
-docker compose exec watchlist python -m app.manage delete-user <name>
+docker compose exec watchlist node scripts/list-users.mjs
+docker compose exec watchlist node scripts/set-password.mjs <name> <neues-passwort>
+docker compose exec watchlist node scripts/delete-user.mjs <name>
 ```
 
-Alle vier fragen Passwoerter interaktiv ab (nie als Kommandozeilen-Argument),
-damit nichts in der Shell-History oder in `docker compose logs` landet.
+Anders als bei der alten Python-Version werden Benutzername/Passwort hier
+als Argument uebergeben statt interaktiv abgefragt (einfacher per
+`docker compose exec` aufzurufen) - nur `delete-user` fragt wegen der
+Loeschbestaetigung weiterhin interaktiv nach. Passwoerter landen dadurch in
+der Shell-History; auf einem geteilten Server stattdessen z.B. `history -d`
+danach nutzen, oder die Historie fuer diese Zeile vorher mit einem
+fuehrenden Leerzeichen unterdruecken (`HISTCONTROL=ignorespace`, falls
+gesetzt).
 
 ### Wichtig: oeffentlicher Zugriff absichern
 
