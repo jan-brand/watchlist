@@ -77,12 +77,24 @@ function renderResult(item) {
 
   const btn = document.createElement("button");
   btn.className = "add-btn";
-  btn.textContent = "Hinzufuegen";
 
   top.appendChild(poster);
   top.appendChild(meta);
   div.appendChild(top);
   div.appendChild(btn);
+
+  // Der Server markiert Treffer, die schon auf der eigenen Watchlist
+  // stehen (/api/search liefert in_watchlist mit) - dann gleich als
+  // erledigt anzeigen statt einen klickbaren Button zu rendern, der eh nur
+  // denselben, schon vorhandenen Eintrag zurueckgeben wuerde.
+  if (item.in_watchlist) {
+    btn.textContent = "Bereits in der Watchlist";
+    btn.classList.add("added");
+    btn.disabled = true;
+    return div;
+  }
+
+  btn.textContent = "Hinzufuegen";
 
   btn.addEventListener("click", async () => {
     btn.disabled = true;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Watchlist Hinzufuegen",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "Filme und Serien direkt aus der Suche zu deiner Heimserver-Watchlist hinzufuegen.",
   "icons": {
     "48": "icons/icon-48.png",
