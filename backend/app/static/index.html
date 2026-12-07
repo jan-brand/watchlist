@@ -60,8 +60,15 @@
      positionierte Popover einen neuen Containing Block aufmachen und sie
      aus der Bildschirmmitte reissen. */
   .card.popover-open { transform: none !important; }
+  /* Poster bekommt eine feste eigene Hoehe ueber aspect-ratio statt sich
+     ueber align-items:stretch auf die (variable, oft deutlich groessere)
+     Kartenhoehe zu strecken - genau das hat vorher object-fit:cover dazu
+     gezwungen, links/rechts vom Cover abzuschneiden, sobald die Karte
+     hoeher war als die natuerlichen 2:3 fuer 112px Breite (168px). Jetzt
+     bleibt das Cover immer komplett sichtbar, in voller Breite. */
   .card-poster {
-    position: relative; overflow: hidden; flex-shrink: 0; width: 112px;
+    position: relative; overflow: hidden; flex-shrink: 0; align-self: flex-start;
+    width: 112px; aspect-ratio: 2 / 3;
     border-radius: var(--mq-radius-lg) 0 0 var(--mq-radius-lg);
   }
   @media (max-width: 420px) {
@@ -69,7 +76,7 @@
   }
   .card-poster img { width: 100%; height: 100%; object-fit: cover; background: var(--mq-border); display: block; }
   .poster-placeholder {
-    width: 100%; height: 100%; min-height: 160px; background: var(--mq-border); display: flex;
+    width: 100%; height: 100%; background: var(--mq-border); display: flex;
     align-items: center; justify-content: center; font-size: 2rem;
   }
   .card-menu-btn {
