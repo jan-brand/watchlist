@@ -100,9 +100,19 @@ h1 { font-size: 32px; margin: 20px 0; }
   .card-main, .card.search-result { flex-direction: column; }
   .poster, .poster-placeholder { width: 100%; }
 }
-.card .title { font-weight: 700; font-size: 17px; line-height: 1.25; }
+.card .title { font-weight: 700; font-size: 17px; line-height: 1.25; color: var(--ink); text-decoration: none; }
+.card .title:hover { text-decoration: underline; }
 .card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); }
-.card .providers { font-size: 11px; color: var(--accent); font-family: 'IBM Plex Mono', monospace; }
+.release-hint { font-size: 11px; color: var(--accent); font-family: 'IBM Plex Mono', monospace; }
+
+.provider-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.badge { font-size: 10px; font-family: 'IBM Plex Mono', monospace; padding: 4px 8px; border-radius: 3px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.badge.subscribed { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.badge.none { color: var(--muted); border-color: var(--line); font-style: italic; }
+.region-search { display: flex; gap: 6px; align-items: center; }
+.region-search input { width: 60px; padding: 6px; border: 1px solid var(--ink); border-radius: 4px; text-transform: uppercase; }
+.region-search button { font-size: 11px; padding: 6px 10px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); }
+.region-results-single { font-size: 12px; margin: 0; }
 
 .status-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .status-row button { font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--ink); background: transparent; color: var(--ink); }

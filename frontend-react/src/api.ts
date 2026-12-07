@@ -76,11 +76,20 @@ export interface SearchResult {
   poster_url: string | null;
 }
 
+export interface ProviderEntry {
+  name: string;
+  logo_url: string | null;
+}
+
 export interface WatchProviders {
-  flatrate?: { provider_name: string; logo_path: string | null }[];
-  rent?: { provider_name: string; logo_path: string | null }[];
-  buy?: { provider_name: string; logo_path: string | null }[];
+  region?: string;
+  available?: boolean;
   link?: string | null;
+  flatrate?: ProviderEntry[];
+  rent?: ProviderEntry[];
+  buy?: ProviderEntry[];
+  free?: ProviderEntry[];
+  ads?: ProviderEntry[];
 }
 
 export interface CommonRegionProviders extends WatchProviders {

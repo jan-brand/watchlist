@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { api, type CommonRegionProviders, type SearchResult, type Status, type WatchlistItem } from '../api';
+import { api, type CommonRegionProviders, type SearchResult, type Status, type WatchProviders, type WatchlistItem } from '../api';
 import { StarRating } from './StarRating';
+import { providerSearchUrl, googleSearchUrl } from '../providerLinks';
 
 const STATUSES: Status[] = ['geplant', 'schaue', 'fertig'];
 const STATUS_LABEL: Record<Status, string> = {
@@ -9,21 +10,35 @@ const STATUS_LABEL: Record<Status, string> = {
   fertig: 'Fertig',
 };
 
-function providerNames(item: WatchlistItem): string[] {
-  const p = item.providers;
+function subscriptionProviderNames(p: WatchProviders | null): string[] {
   if (!p) return [];
-  const names = [...(p.flatrate ?? []), ...(p.rent ?? []), ...(p.buy ?? [])].map((x) => x.provider_name);
+  const names = [...(p.flatrate ?? []), ...(p.free ?? []), ...(p.ads ?? [])].map((x) => x.name);
   return [...new Set(names)];
+}
+
+function purchaseProviderNames(p: WatchProviders | null): string[] {
+  if (!p) return [];
+  const names = [...(p.rent ?? []), ...(p.buy ?? [])].map((x) => x.name);
+  return [...new Set(names)];
+}
+
+function releaseHint(item: WatchlistItem): string | null {
+  if (!item.release_date) return null;
+  const release = new Date(item.release_date);
+  if (Number.isNaN(release.getTime()) || release <= new Date()) return null;
+  return `Erscheint am ${release.toLocaleDateString('de-DE')}`;
 }
 
 export function ItemCard({
   item,
   onChange,
   onRemove,
+  subscribedProviders,
 }: {
   item: WatchlistItem;
   onChange: (updated: WatchlistItem) => void;
   onRemove: (id: number) => void;
+  subscribedProviders: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState(item.notes ?? '');
@@ -32,6 +47,8 @@ export function ItemCard({
   const [trailerKey, setTrailerKey] = useState<string | null | undefined>(undefined);
   const [similar, setSimilar] = useState<SearchResult[] | null>(null);
   const [regionResults, setRegionResults] = useState<CommonRegionProviders[] | null>(null);
+  const [regionCode, setRegionCode] = useState('');
+  const [singleRegionResult, setSingleRegionResult] = useState<WatchProviders | null>(null);
 
   function preservingScroll<T>(fn: () => Promise<T>): Promise<T> {
     const y = window.scrollY;
@@ -108,7 +125,23 @@ export function ItemCard({
     }
   }
 
-  const providers = providerNames(item);
+  async function checkSingleRegion() {
+    const code = regionCode.trim().toUpperCase();
+    if (code.length !== 2) {
+      setError("Laendercode muss aus 2 Buchstaben bestehen, z.B. 'US'.");
+      return;
+    }
+    setError(null);
+    try {
+      setSingleRegionResult(await api.providersForRegion(item.id, code));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Verfuegbarkeit konnte nicht geprueft werden.');
+    }
+  }
+
+  const subscriptionNames = subscriptionProviderNames(item.providers);
+  const purchaseNames = purchaseProviderNames(item.providers);
+  const upcoming = releaseHint(item);
 
   return (
     <div className="card">
@@ -119,16 +152,42 @@ export function ItemCard({
           <div className="poster-placeholder" aria-hidden="true">{item.media_type === 'movie' ? '\u{1F3AC}' : '\u{1F4FA}'}</div>
         )}
         <div className="card-body">
-        <div className="title">{item.title}{item.year ? ` (${item.year})` : ''}</div>
+        <a
+          className="title"
+          href={googleSearchUrl(item.title, item.year)}
+          target="_blank"
+          rel="noopener"
+          title={`Bei Google nach "${item.title}" suchen`}
+        >
+          {item.title}{item.year ? ` (${item.year})` : ''}
+        </a>
         <div className="meta">
           {item.media_type === 'movie' ? 'Film' : 'Serie'}
           {item.runtime_minutes ? ` · ${item.runtime_minutes} Min.` : ''}
           {item.added_by_username ? ` · von ${item.added_by_username}` : ''}
         </div>
+        {upcoming && <div className="release-hint">{upcoming}</div>}
 
-        {providers.length > 0 && (
-          <div className="providers">{providers.join(' · ')}</div>
-        )}
+        <div className="provider-badges">
+          {subscriptionNames.length === 0 && purchaseNames.length === 0 && (
+            <span className="badge none">Nicht verfuegbar</span>
+          )}
+          {subscriptionNames.length === 0 && purchaseNames.length > 0 && (
+            <span className="badge none">Kein Abo-Stream (ggf. Kauf/Leihe)</span>
+          )}
+          {[...subscriptionNames, ...purchaseNames].map((name) => (
+            <a
+              key={name}
+              className={`badge ${subscribedProviders.includes(name) ? 'subscribed' : 'flatrate'}`}
+              href={providerSearchUrl(name, item.title, item.year)}
+              target="_blank"
+              rel="noopener"
+              title={`${name} oeffnen und nach "${item.title}" suchen`}
+            >
+              {name}
+            </a>
+          ))}
+        </div>
 
         <div className="status-row">
           {STATUSES.map((s) => (
@@ -197,6 +256,28 @@ export function ItemCard({
               <button type="button" className="remove" onClick={() => onRemove(item.id)}>Entfernen</button>
             </div>
 
+            <div className="region-search">
+              <input
+                type="text"
+                placeholder="z.B. US"
+                maxLength={2}
+                value={regionCode}
+                onChange={(e) => setRegionCode(e.target.value)}
+                aria-label="Laendercode"
+              />
+              <button type="button" onClick={() => void checkSingleRegion()}>Andere Region pruefen</button>
+            </div>
+            {singleRegionResult && (
+              <p className="region-results-single">
+                {singleRegionResult.available === false
+                  ? 'In dieser Region nicht verfuegbar.'
+                  : [...(singleRegionResult.flatrate ?? []), ...(singleRegionResult.free ?? []), ...(singleRegionResult.ads ?? []), ...(singleRegionResult.rent ?? []), ...(singleRegionResult.buy ?? [])]
+                      .map((p) => p.name)
+                      .filter((v, i, arr) => arr.indexOf(v) === i)
+                      .join(', ') || 'Keine Anbieter gefunden.'}
+              </p>
+            )}
+
             {trailerKey !== undefined && (
               <div className="trailer">
                 {trailerKey ? (
@@ -216,7 +297,7 @@ export function ItemCard({
             {regionResults && (
               <ul className="region-results">
                 {regionResults.map((r) => {
-                  const names = [...(r.flatrate ?? []), ...(r.rent ?? []), ...(r.buy ?? [])].map((x) => x.provider_name);
+                  const names = [...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? []), ...(r.rent ?? []), ...(r.buy ?? [])].map((x) => x.name);
                   return (
                     <li key={r.label}>
                       <strong>{r.label}:</strong> {names.length ? [...new Set(names)].join(', ') : 'nicht verfuegbar'}

@@ -31,6 +31,11 @@ export function WatchlistView() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('added_desc');
+  const [subscribedProviders, setSubscribedProviders] = useState<string[]>([]);
+
+  useEffect(() => {
+    api.getSubscribedProviders().then((s) => setSubscribedProviders(s.subscribed)).catch(() => {});
+  }, []);
 
   const load = useCallback((s: ScopeFilter) => {
     api
@@ -123,7 +128,13 @@ export function WatchlistView() {
 
       <div className="grid">
         {visible.map((item) => (
-          <ItemCard key={item.id} item={item} onChange={update} onRemove={(id) => void remove(id)} />
+          <ItemCard
+            key={item.id}
+            item={item}
+            onChange={update}
+            onRemove={(id) => void remove(id)}
+            subscribedProviders={subscribedProviders}
+          />
         ))}
         {items && visible.length === 0 && <p>Nichts gefunden.</p>}
       </div>
