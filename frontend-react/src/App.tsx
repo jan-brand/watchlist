@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './AuthContext';
 import { LoginScreen } from './components/LoginScreen';
 import { WatchlistView } from './components/WatchlistView';
+import { AddView } from './components/AddView';
 import { RandomPicker } from './components/RandomPicker';
 import { SettingsView } from './components/SettingsView';
 import { SuggestionsInbox } from './components/SuggestionsInbox';
@@ -9,7 +10,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { api } from './api';
 import './App.css';
 
-type Tab = 'watchlist' | 'random' | 'suggestions' | 'settings';
+type Tab = 'watchlist' | 'add' | 'random' | 'suggestions' | 'settings';
 
 function AppShell() {
   const { username, logout } = useAuth();
@@ -27,6 +28,9 @@ function AppShell() {
         <nav className="main-nav">
           <button type="button" className={tab === 'watchlist' ? 'active' : ''} onClick={() => setTab('watchlist')}>
             Watchlist
+          </button>
+          <button type="button" className={tab === 'add' ? 'active' : ''} onClick={() => setTab('add')}>
+            Hinzufügen
           </button>
           <button type="button" className={tab === 'random' ? 'active' : ''} onClick={() => setTab('random')}>
             Was soll ich schauen?
@@ -47,6 +51,7 @@ function AppShell() {
 
       <main>
         {tab === 'watchlist' && <WatchlistView />}
+        {tab === 'add' && <AddView />}
         {tab === 'random' && <RandomPicker />}
         {tab === 'suggestions' && <SuggestionsInbox onCountChange={setSuggestionCount} />}
         {tab === 'settings' && <SettingsView />}

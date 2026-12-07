@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { api, type Status, type WatchlistItem } from '../api';
-import { SearchBar } from './SearchBar';
 import { ItemCard } from './ItemCard';
 
 type SortKey = 'added_desc' | 'title_asc' | 'year_desc' | 'rating_desc';
 type ScopeFilter = 'mine' | 'shared';
 type StatusFilter = 'all' | Status;
+type MediaFilter = 'all' | 'movie' | 'tv';
 
 const STATUS_LABEL: Record<Status, string> = { geplant: 'Geplant', schaue: 'Schaue', fertig: 'Fertig' };
 
@@ -29,7 +29,9 @@ export function WatchlistView() {
   const [items, setItems] = useState<WatchlistItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('added_desc');
   const [subscribedProviders, setSubscribedProviders] = useState<string[]>([]);
   const [otherUsers, setOtherUsers] = useState<string[]>([]);
@@ -70,14 +72,15 @@ export function WatchlistView() {
     if (!items) return [];
     let filtered = items;
     if (statusFilter !== 'all') filtered = filtered.filter((i) => i.status === statusFilter);
+    if (mediaFilter !== 'all') filtered = filtered.filter((i) => i.media_type === mediaFilter);
     if (genreFilter) filtered = filtered.filter((i) => i.genres.includes(genreFilter));
+    const q = query.trim().toLowerCase();
+    if (q) filtered = filtered.filter((i) => i.title.toLowerCase().includes(q));
     return sortItems(filtered, sort);
-  }, [items, statusFilter, genreFilter, sort]);
+  }, [items, statusFilter, mediaFilter, genreFilter, query, sort]);
 
   return (
     <div className="watchlist-content">
-      <SearchBar onAdded={() => load(scope)} />
-
       <div className="toolbar-row">
         <div className="scope-tabs">
           <button type="button" className={scope === 'mine' ? 'active' : ''} onClick={() => setScope('mine')}>
@@ -93,6 +96,15 @@ export function WatchlistView() {
 
       <h1>{scope === 'mine' ? 'Meine Watchlist' : 'Geteilte Watchlist'}</h1>
 
+      <input
+        type="search"
+        className="watchlist-search"
+        placeholder="In der Watchlist suchen..."
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="In der Watchlist suchen"
+      />
+
       <div className="filter-row">
         <div className="status-filter">
           <button type="button" className={statusFilter === 'all' ? 'active' : ''} onClick={() => setStatusFilter('all')}>
@@ -103,6 +115,18 @@ export function WatchlistView() {
               {STATUS_LABEL[s]}
             </button>
           ))}
+        </div>
+
+        <div className="status-filter">
+          <button type="button" className={mediaFilter === 'all' ? 'active' : ''} onClick={() => setMediaFilter('all')}>
+            Alle
+          </button>
+          <button type="button" className={mediaFilter === 'movie' ? 'active' : ''} onClick={() => setMediaFilter('movie')}>
+            Filme
+          </button>
+          <button type="button" className={mediaFilter === 'tv' ? 'active' : ''} onClick={() => setMediaFilter('tv')}>
+            Serien
+          </button>
         </div>
 
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sortierung">

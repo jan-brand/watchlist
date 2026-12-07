@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { api, type SearchResult } from '../api';
 
-export function SearchBar({ onAdded }: { onAdded: () => void }) {
+export function SearchBar({ onAdded }: { onAdded?: () => void }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -27,7 +27,7 @@ export function SearchBar({ onAdded }: { onAdded: () => void }) {
     try {
       await api.addToWatchlist(result.tmdb_id, result.media_type);
       setResults((prev) => (prev ? prev.filter((r) => r.tmdb_id !== result.tmdb_id) : prev));
-      onAdded();
+      onAdded?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Hinzufuegen fehlgeschlagen.');
     } finally {
