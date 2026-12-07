@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Source Serif 4', Georgia, serif; background: #F4F2ED; color: #1A1812; }
+
+.login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login-screen form { width: 320px; display: flex; flex-direction: column; gap: 10px; }
+.login-screen h1 { font-size: 36px; margin: 0 0 12px; }
+.login-screen input { font-size: 15px; padding: 10px 12px; border: 1px solid #1A1812; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; }
+.login-screen button { margin-top: 8px; padding: 12px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; background: #1A1812; color: #F4F2ED; border: none; border-radius: 4px; cursor: pointer; }
+.error { color: #A3281F; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+
+.watchlist-view { max-width: 1100px; margin: 0 auto; padding: 24px 32px 64px; }
+.watchlist-view header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1A1812; padding-bottom: 14px; margin-bottom: 24px; }
+.watchlist-view .brand { font-size: 22px; font-weight: 700; }
+.watchlist-view .who { display: flex; align-items: center; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+.watchlist-view .who button { background: none; border: 1px solid #1A1812; border-radius: 4px; padding: 6px 12px; cursor: pointer; font-family: 'IBM Plex Mono', monospace; }
+.watchlist-view h1 { font-size: 32px; margin: 0 0 20px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.card { border: 1px solid #1A1812; border-radius: 4px; background: #FFFEFC; overflow: hidden; }
+.poster-placeholder { aspect-ratio: 3/2; background: #E0DCD1; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+.card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.card .title { font-weight: 700; font-size: 18px; }
+.card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #6B6758; }
+.status-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.status-row button { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 4px; border: 1px solid #1A1812; background: transparent; cursor: pointer; }
+.status-row button.active { background: #1A1812; color: #F4F2ED; }
+.card .remove { align-self: flex-start; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #A3281F; border: 1px solid #A3281F; background: transparent; border-radius: 4px; padding: 5px 10px; cursor: pointer; }

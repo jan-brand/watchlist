@@ -3,3 +3,12 @@ __pycache__/
 *.pyc
 backend/data/
 .DS_Store
+
+# Node (backend-node, frontend-react)
+node_modules/
+dist/
+backend-node/public/
+backend-node/data/
+backend-node/.env
+frontend-react/dist/
+*.tsbuildinfo
