@@ -100,6 +100,24 @@ Diese Funktionen gibt es nur in der Web-UI, nicht in der Firefox-Erweiterung
   Verfuegbarkeitspruefungen mitgefuehrten TMDb-Erscheinungsdatums, ohne
   zusaetzlichen TMDb-Request), bekommt das Konto einmalig eine
   Benachrichtigung ueber denselben Kanal wie bei neuer Streaming-Verfuegbarkeit.
+- **Gemeinsame Familien-/Gruppenliste**: oberhalb der Watchlist laesst sich
+  zwischen "Meine Liste" und "Gemeinsame Liste" umschalten. Ein Eintrag kann
+  wahlweise in die eigene oder in die gemeinsame Liste aufgenommen werden
+  (Auswahlfeld neben der Suche); die gemeinsame Liste ist fuer alle Konten
+  auf diesem Server gleichermassen sichtbar und bearbeitbar (Status,
+  Bewertung, Notizen, Entfernen), Eintraege zeigen dabei an, welches Konto
+  sie hinzugefuegt hat. Export (CSV/JSON) respektiert die aktuell gewaehlte
+  Liste.
+- **Oeffentlicher Lese-Link**: in den Einstellungen laesst sich pro Konto ein
+  Link aktivieren, ueber den die eigene (persoenliche, nicht die gemeinsame)
+  Watchlist ohne Login nur-lesend angesehen werden kann - ohne Notizen, zum
+  Teilen z.B. mit Leuten ohne eigenes Konto. Der Link laesst sich jederzeit
+  neu erzeugen (macht den alten ungueltig) oder wieder deaktivieren.
+- **Zwei-Faktor-Login (2FA)**: optionaler zusaetzlicher Code aus einer
+  Standard-Authenticator-App (Google Authenticator, Aegis, Authy, Bitwarden,
+  ...) beim Login, pro Konto in den Einstellungen aktivierbar. Es wird kein
+  QR-Code gerendert - die App bekommt das Secret bzw. die otpauth-URI als
+  Text zum manuellen Eintragen/Importieren (siehe Einstellungen-Tab).
 
 ## Schritt 1: TMDb-API-Key besorgen (kostenlos)
 
@@ -251,12 +269,13 @@ Session-Cookie - beide kommen aus `/api/login`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| POST | `/api/login` | `{username, password}` -> Session-Cookie + Token im Response-Body |
+| POST | `/api/login` | `{username, password}` -> bei 2FA-Konto `{requires_totp: true, pending_token}`, sonst Session-Cookie + Token im Response-Body |
+| POST | `/api/login/totp` | `{pending_token, code}` -> zweiter Schritt bei aktivem 2FA, liefert wie ein normaler Login Session-Cookie + Token |
 | POST | `/api/logout` | Eigene Session invalidieren |
 | GET | `/api/me` | Prueft Login, liefert `{username}` |
 | GET | `/api/search?q=matrix` | TMDb-Suche (Filme + Serien) |
-| GET | `/api/watchlist` | Eigene Watchlist mit gecachten DE-Anbietern |
-| POST | `/api/watchlist` | `{tmdb_id, media_type}` zur eigenen Watchlist hinzufuegen |
+| GET | `/api/watchlist?scope=mine\|shared` | Watchlist mit gecachten DE-Anbietern - `mine` (Standard) die eigene, `shared` die gemeinsame Liste aller Konten |
+| POST | `/api/watchlist` | `{tmdb_id, media_type, shared?}` hinzufuegen - `shared: true` legt den Eintrag in der gemeinsamen statt der eigenen Liste an |
 | DELETE | `/api/watchlist/{id}` | Eigenen Eintrag entfernen |
 | POST | `/api/watchlist/{id}/refresh` | DE-Verfuegbarkeit neu pruefen (nur eigene Eintraege) |
 | GET | `/api/watchlist/{id}/providers?region=US` | manuelle Pruefung einer einzelnen anderen Region (nur eigene Eintraege) |
@@ -272,7 +291,10 @@ Session-Cookie - beide kommen aus `/api/login`.
 | POST | `/api/suggestions/{id}/dismiss` | Vorschlag ablehnen |
 | GET | `/api/watchlist/{id}/trailer` | YouTube-Video-Key des besten gefundenen Trailers (oder `null`) |
 | GET | `/api/watchlist/{id}/similar` | TMDb-Empfehlungen zu diesem Titel (gleiches Format wie `/api/search`) |
-| GET | `/api/watchlist/export?format=json\|csv` | eigene Watchlist als Datei herunterladen |
+| GET | `/api/watchlist/export?format=json\|csv&scope=mine\|shared` | Watchlist (eigene oder gemeinsame) als Datei herunterladen |
+| GET/PUT | `/api/account/public-share` | eigenen oeffentlichen Lese-Link lesen/setzen (`{enabled, regenerate?}`) |
+| GET | `/api/public/{token}` | unauthentifiziert: persoenliche Liste des Token-Inhabers, nur lesend (kein Login noetig) |
+| GET/POST | `/api/account/2fa`, `/api/account/2fa/setup`, `/api/account/2fa/confirm`, `/api/account/2fa/disable` | 2FA-Status lesen bzw. einrichten (`{secret, otpauth_uri}`), per Code bestaetigen (`{code}`), mit Passwort deaktivieren (`{password}`) |
 
 Interaktive API-Doku (Swagger): `https://watchlist.services.jan-brand.space/docs`
 
@@ -284,6 +306,50 @@ cached das Ergebnis - der manuelle "Neu pruefen"-Button bleibt zusaetzlich
 verfuegbar, falls du sofort einen aktuellen Stand sehen willst. Zum
 Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
 `docker compose up -d` erneut ausfuehren.
+
+## Automatisches verschluesseltes Backup
+
+Optional, standardmaessig deaktiviert. Sichert die SQLite-Datenbank
+periodisch an einen externen Ort (z.B. ein Netzwerkordner oder
+Cloud-Sync-Verzeichnis, das per Docker-Volume eingehaengt wird), damit ein
+Backup auch einen Totalausfall des Servers selbst uebersteht.
+
+### Einrichten
+
+1. In `.env` `BACKUP_DIR=/app/backup` setzen (das ist der Pfad im
+   Container, den `docker-compose.yml` bereits auf einen Host-Ordner
+   mountet).
+2. Optional `BACKUP_HOST_DIR` auf einen Pfad ausserhalb dieses Servers
+   setzen (externe Platte, Netzwerkordner, Cloud-Sync) - Standard ist ein
+   lokaler `./backup`-Ordner neben `docker-compose.yml`.
+3. **Dringend empfohlen**: `BACKUP_ENCRYPTION_KEY` auf eine eigene,
+   sichere Passphrase setzen, sobald Backups den Server verlassen koennten.
+   Ohne gesetzten Schluessel werden Backups unverschluesselt abgelegt.
+4. `BACKUP_INTERVAL_HOURS` (Standard 24) und `BACKUP_KEEP_COUNT`
+   (Standard 14, wie viele der juengsten Backups aufbewahrt werden) bei
+   Bedarf anpassen.
+5. `docker compose up -d` erneut ausfuehren.
+
+Verschluesselung nutzt ein projekteigenes, abhaengigkeitsfreies Modul
+(ChaCha20 + HMAC-SHA256, gegen die offiziellen RFC-8439-Testvektoren
+verifiziert) statt einer Drittanbieter-Bibliothek.
+
+### Manuelles Backup / Wiederherstellen
+
+```bash
+# Sofort ein Backup erstellen (zusaetzlich zum automatischen Zeitplan)
+docker compose exec watchlist python -m app.manage backup-now
+
+# Ein verschluesseltes Backup wiederherstellen (fragt die Passphrase interaktiv ab)
+docker compose exec watchlist python -m app.manage decrypt-backup /app/backup/watchlist-20260101-120000.db.enc /app/backup/restored.db
+```
+
+**Wichtig**: die `BACKUP_ENCRYPTION_KEY`-Passphrase gut aufbewahren (z.B.
+Passwort-Manager) - ohne sie lassen sich bestehende Backups nicht
+entschluesseln, auch nicht von dir selbst. Die zur Verschluesselung
+verwendete `salt.bin` liegt im selben Ordner wie die Backups und muss beim
+Wiederherstellen ebenfalls vorhanden sein (wird von `decrypt-backup`
+automatisch mitgelesen).
 
 ## Bekannte Grenzen des Prototyps
 
@@ -299,6 +365,10 @@ Deaktivieren `REFRESH_INTERVAL_HOURS=0` in der `.env` setzen und
   neuen Titeln verzoegert oder luecenhaft sein).
 - **SQLite** reicht fuer eine private Watchlist locker aus, ist aber nicht
   fuer viele gleichzeitige Nutzer gedacht.
-- Kein automatisches Backup der `watchlist_data`-Docker-Volume - bei Bedarf
-  regelmaessig sichern:
-  `docker run --rm -v watchlist_watchlist_data:/data -v $(pwd):/backup alpine tar czf /backup/watchlist-backup.tar.gz -C /data .`
+- **Automatisches Backup ist optional und standardmaessig deaktiviert** -
+  siehe Abschnitt "Automatisches verschluesseltes Backup" oben zum
+  Aktivieren. Ohne das gehen bei einem Totalausfall des Servers
+  Watchlist-Daten verloren.
+- **2FA-Pending-Logins liegen im Arbeitsspeicher** (wie Sessions): ein
+  Neustart des Backends waehrend eines offenen zweiten Login-Schritts macht
+  den `pending_token` ungueltig - einfach den Login-Vorgang neu starten.

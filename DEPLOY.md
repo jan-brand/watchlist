@@ -74,6 +74,11 @@ In der `.env` ausfuellen:
   sollen (jedes Konto schaltet das selbst in der Web-UI unter
   "Einstellungen" an/aus) - leer lassen ist voellig in Ordnung, dann bleibt
   die Funktion fuer alle Konten einfach ungenutzt.
+- `BACKUP_*` sind optional und standardmaessig deaktiviert (leeres
+  `BACKUP_DIR`). Zum Aktivieren siehe README.md, Abschnitt "Automatisches
+  verschluesseltes Backup" - kurz: `BACKUP_DIR=/app/backup` setzen, eine
+  eigene `BACKUP_ENCRYPTION_KEY`-Passphrase vergeben und gut aufbewahren,
+  optional `BACKUP_HOST_DIR` auf einen externen Pfad zeigen lassen.
 
 Benutzerkonten (Benutzername/Passwort) gehoeren **nicht** in die `.env` -
 die legst du in Schritt 6 per CLI an.
