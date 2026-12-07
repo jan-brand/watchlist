@@ -110,6 +110,43 @@
   .toolbar-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.8rem; }
   .toolbar-row select { font-size: 0.85rem; padding: 0.4rem 0.6rem; }
 
+  /* Named section block ("Hinzufuegen" search area etc.) - a labeled group
+     instead of loose rows, so the page reads as distinct steps rather than
+     one long list of controls. */
+  .section-block { margin-bottom: 1.5rem; }
+  .section-label {
+    font-size: 0.72rem; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.04em; font-weight: 600; margin-bottom: 0.5rem;
+  }
+  .search-bar { display: flex; gap: 0.5rem; max-width: 560px; margin-bottom: 1rem; }
+  .search-bar input { flex: 1; }
+  .btn-link {
+    text-decoration: none; display: inline-block; padding: 0.5rem 0.9rem;
+    border-radius: var(--mq-radius-md); font-weight: 600; font-size: 0.85rem;
+    background: var(--mq-border); color: var(--text);
+  }
+
+  /* Collapsible info note (<details>) - keeps the long explanation out of
+     the way by default, one click away instead of always on screen. */
+  .info-toggle {
+    cursor: pointer; color: var(--muted); font-size: 0.8rem; user-select: none;
+    list-style: none;
+  }
+  .info-toggle::-webkit-details-marker { display: none; }
+  .info-toggle:hover { color: var(--text); }
+  .info-panel {
+    font-size: 0.82rem; color: var(--muted); line-height: 1.5;
+    background: var(--mq-sunken); border-radius: var(--mq-radius-md);
+    padding: 0.7rem 0.9rem; margin-top: 0.5rem; max-width: 640px;
+  }
+
+  /* Empty state - a bit of visual presence instead of one grey line */
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    color: var(--muted); text-align: center; padding: 3rem 1rem;
+  }
+  .empty-icon { font-size: 2.2rem; }
+
   /* Genre badges shown on a card */
   .badge.genre { background: var(--mq-info-bg); color: var(--mq-info-text); }
 
@@ -143,9 +180,14 @@
   .similar-detail.active { display: block; }
 
   /* Top-level nav */
-  #nav { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; border-bottom: 1px solid #2a2e37; padding-bottom: 0.8rem; }
-  #nav button { background: none; color: var(--muted); font-weight: 600; }
-  #nav button.active { color: var(--accent); }
+  #nav { display: flex; gap: 0.2rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--mq-border); }
+  #nav button {
+    background: none; color: var(--muted); font-weight: 600; border-radius: var(--mq-radius-sm) var(--mq-radius-sm) 0 0;
+    padding: 0.6rem 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: color var(--mq-dur-fast) var(--mq-ease), background var(--mq-dur-fast) var(--mq-ease);
+  }
+  #nav button:hover { color: var(--text); background: var(--mq-sunken); }
+  #nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
   .nav-badge {
     background: var(--mq-danger-fill); color: white; border-radius: var(--mq-radius-pill); font-size: 0.7rem;
     padding: 0.05rem 0.4rem; margin-left: 0.3rem;
@@ -155,7 +197,11 @@
   .view.active { display: block; }
 
   /* Settings view */
-  .settings-section { max-width: 520px; margin-bottom: 2rem; }
+  .settings-section {
+    max-width: 560px; margin-bottom: 1.25rem; background: var(--card);
+    border-radius: var(--mq-radius-lg); padding: 1.1rem 1.25rem;
+  }
+  .settings-section h2 { display: flex; align-items: center; gap: 0.5rem; }
   .provider-checks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem 0; }
   .provider-check { display: flex; align-items: center; gap: 0.3rem; background: var(--card); padding: 0.3rem 0.6rem; border-radius: var(--mq-radius-md); font-size: 0.85rem; }
   .provider-check input { width: auto; padding: 0; }
@@ -165,8 +211,17 @@
   #settings-saved { color: var(--mq-success-text); font-size: 0.85rem; margin-left: 0.5rem; }
 
   /* Suggestions view */
-  .suggestion-card { display: flex; gap: 0.6rem; background: var(--card); border-radius: 10px; padding: 0.6rem; margin-bottom: 0.6rem; align-items: center; }
-  .suggestion-card img { width: 46px; height: 69px; object-fit: cover; border-radius: 4px; background: #2a2e37; flex-shrink: 0; }
+  .suggestion-card {
+    display: flex; gap: 0.75rem; background: var(--card); border-radius: var(--mq-radius-lg);
+    padding: 0.7rem; margin-bottom: 0.6rem; align-items: center;
+    transition: box-shadow var(--mq-dur-base) var(--mq-ease);
+  }
+  .suggestion-card:hover { box-shadow: var(--mq-shadow-card-hover); }
+  .suggestion-card img { width: 46px; height: 69px; object-fit: cover; border-radius: var(--mq-radius-sm); background: var(--mq-border); flex-shrink: 0; }
+  .suggestion-poster-placeholder {
+    width: 46px; height: 69px; border-radius: var(--mq-radius-sm); background: var(--mq-border);
+    display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0;
+  }
   .suggestion-meta { flex: 1; min-width: 0; }
   .suggestion-from { color: var(--muted); font-size: 0.78rem; }
 
@@ -226,22 +281,23 @@
 
   <!-- ===== Watchlist view ===== -->
   <div id="view-watchlist" class="view active">
-    <div class="sub">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. Mit "In gaengigen Laendern pruefen" wird pro Eintrag in einem Rutsch nachgesehen, ob ein Streaming-Dienst den Titel in den gaengigen VPN-Laendern (DE, AT, CH, USA, UK, FR, ES, IT, NL, CA, SE, PL) anbietet - praktisch, um zu sehen, wohin man das VPN umstellen muesste. Fuer exotischere Laender gibt es zusaetzlich die manuelle Einzelabfrage. Abonnierte Dienste sind hervorgehoben.</div>
-
     <div id="scope-tabs" class="toolbar-row">
       <button data-scope="mine" class="active">Meine Liste</button>
       <button data-scope="shared">Gemeinsame Liste</button>
     </div>
 
-    <div style="margin-bottom:1.5rem; display:flex; gap:0.5rem; max-width:520px;">
-      <input id="search-box" placeholder="Film/Serie suchen..." style="flex:1;" />
-      <button onclick="doSearch()">Suchen</button>
-      <select id="add-destination" title="Wohin neue Funde hinzugefuegt werden">
-        <option value="mine">Meine Liste</option>
-        <option value="shared">Gemeinsame Liste</option>
-      </select>
+    <div class="section-block">
+      <div class="section-label">Hinzufuegen</div>
+      <div class="search-bar">
+        <input id="search-box" placeholder="Film/Serie suchen..." />
+        <button onclick="doSearch()">Suchen</button>
+        <select id="add-destination" title="Wohin neue Funde hinzugefuegt werden">
+          <option value="mine">→ Meine Liste</option>
+          <option value="shared">→ Gemeinsame Liste</option>
+        </select>
+      </div>
+      <div id="search-results" class="grid"></div>
     </div>
-    <div id="search-results" class="grid" style="margin-bottom:2rem;"></div>
 
     <div class="toolbar-row">
       <button class="secondary" id="random-pick-btn">🎲 Was soll ich heute schauen?</button>
@@ -252,8 +308,12 @@
         <option value="year_desc">Jahr (neu zuerst)</option>
       </select>
       <span style="flex:1"></span>
-      <a id="export-csv-link" class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:var(--mq-radius-md); font-weight:600; font-size:0.85rem; background:var(--mq-border); color:var(--text);" href="/api/watchlist/export?format=csv&scope=mine">Export (CSV)</a>
-      <a id="export-json-link" class="secondary" style="text-decoration:none; display:inline-block; padding:0.5rem 0.9rem; border-radius:var(--mq-radius-md); font-weight:600; font-size:0.85rem; background:var(--mq-border); color:var(--text);" href="/api/watchlist/export?format=json&scope=mine">Export (JSON)</a>
+      <details id="info-details">
+        <summary class="info-toggle">ⓘ Wie funktioniert die Laender-Pruefung?</summary>
+        <div class="info-panel">Streaming-Verfuegbarkeit wird automatisch fuer die konfigurierte Standardregion geprueft. "In gaengigen Laendern pruefen" sieht pro Eintrag in einem Rutsch nach, ob ein Dienst den Titel in gaengigen VPN-Laendern (DE, AT, CH, USA, UK, FR, ES, IT, NL, CA, SE, PL) anbietet - praktisch, um zu sehen, wohin man das VPN umstellen muesste. Fuer exotischere Laender gibt es zusaetzlich die manuelle Einzelabfrage. Abonnierte Dienste sind hervorgehoben.</div>
+      </details>
+      <a id="export-csv-link" class="secondary btn-link" href="/api/watchlist/export?format=csv&scope=mine">Export (CSV)</a>
+      <a id="export-json-link" class="secondary btn-link" href="/api/watchlist/export?format=json&scope=mine">Export (JSON)</a>
     </div>
 
     <div id="random-pick-panel">
@@ -273,21 +333,27 @@
     </div>
     <div class="filter-tabs" id="genre-chips"></div>
 
-    <div id="empty" style="display:none">Noch keine Eintraege in dieser Ansicht.</div>
+    <div id="empty" class="empty-state" style="display:none">
+      <div class="empty-icon">🍿</div>
+      <div>Noch keine Eintraege in dieser Ansicht.</div>
+    </div>
     <div id="watchlist" class="grid"></div>
   </div>
 
   <!-- ===== Suggestions view ===== -->
   <div id="view-suggestions" class="view">
-    <h2>Vorschlaege von anderen Konten</h2>
-    <div id="suggestions-empty" class="sub" style="display:none">Keine offenen Vorschlaege.</div>
+    <h2>💬 Vorschlaege von anderen Konten</h2>
+    <div id="suggestions-empty" class="empty-state" style="display:none">
+      <div class="empty-icon">💬</div>
+      <div>Keine offenen Vorschlaege.</div>
+    </div>
     <div id="suggestions-list"></div>
   </div>
 
   <!-- ===== Settings view ===== -->
   <div id="view-settings" class="view">
     <div class="settings-section">
-      <h2>Abonnierte Streaming-Dienste</h2>
+      <h2>📺 Abonnierte Streaming-Dienste</h2>
       <div class="sub">Wird genutzt, um "schon vorhanden"-Badges hervorzuheben und um Benachrichtigungen auf relevante Dienste zu beschraenken.</div>
       <div id="provider-checks" class="provider-checks"></div>
       <div style="display:flex; gap:0.4rem; margin-bottom:0.8rem;">
@@ -299,7 +365,7 @@
     </div>
 
     <div class="settings-section">
-      <h2>Benachrichtigungen bei neuer Verfuegbarkeit</h2>
+      <h2>🔔 Benachrichtigungen bei neuer Verfuegbarkeit</h2>
       <div class="sub">Wird beim automatischen Hintergrund-Check (und beim manuellen "Neu pruefen") ausgeloest, wenn ein Titel neu bei einem deiner abonnierten Dienste verfuegbar ist. Ohne Abo-Auswahl oben wird bei jedem neuen Anbieter benachrichtigt.</div>
       <div class="settings-field">
         <label for="notify-ntfy">ntfy-Topic (Push, z.B. via ntfy.sh App)</label>
@@ -314,7 +380,7 @@
     </div>
 
     <div class="settings-section">
-      <h2>Oeffentlicher Lese-Link</h2>
+      <h2>🔗 Oeffentlicher Lese-Link</h2>
       <div class="sub">Ein Link, ueber den jeder (ohne Konto) deine persoenliche Liste lesen kann - nur zum Anschauen, ohne Notizen und ohne die gemeinsame Liste.</div>
       <div id="public-share-disabled">
         <button id="enable-public-share">Link aktivieren</button>
@@ -333,7 +399,7 @@
     </div>
 
     <div class="settings-section">
-      <h2>Zwei-Faktor-Login (2FA)</h2>
+      <h2>🔐 Zwei-Faktor-Login (2FA)</h2>
       <div class="sub">Zusaetzlicher Code aus einer Authenticator-App (Google Authenticator, Aegis, Authy, Bitwarden, ...) beim Login.</div>
       <div id="twofa-disabled">
         <button id="start-2fa-setup">2FA einrichten</button>
@@ -1055,9 +1121,15 @@ async function doSearch() {
   results.innerHTML = "Suche...";
   try {
     const items = await api(`/api/search?q=${encodeURIComponent(q)}`);
+    if (items.length === 0) {
+      results.innerHTML = `<div class="empty-state" style="grid-column:1/-1; padding:1.5rem 1rem;"><div>Keine Treffer gefunden.</div></div>`;
+      return;
+    }
     results.innerHTML = items.map(r => `
       <div class="card">
-        ${r.poster_url ? `<img src="${r.poster_url}">` : ""}
+        <div class="card-poster">
+          ${r.poster_url ? `<img src="${r.poster_url}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
+        </div>
         <div class="card-body">
           <div class="card-title">${r.title}${r.year ? ` (${r.year})` : ""}</div>
           <div class="card-meta">${r.media_type === "movie" ? "Film" : "Serie"}</div>
@@ -1099,10 +1171,10 @@ async function loadSuggestions() {
     empty.style.display = suggestions.length === 0 ? "block" : "none";
     list.innerHTML = suggestions.map(s => `
       <div class="suggestion-card" data-id="${s.id}">
-        ${s.poster_url ? `<img src="${s.poster_url}">` : ""}
+        ${s.poster_url ? `<img src="${s.poster_url}" alt="">` : '<div class="suggestion-poster-placeholder">🎬</div>'}
         <div class="suggestion-meta">
           <div class="card-title">${s.title}${s.year ? ` (${s.year})` : ""}</div>
-          <div class="suggestion-from">vorgeschlagen von ${s.from_username}</div>
+          <div class="suggestion-from">Vorgeschlagen von ${s.from_username}</div>
         </div>
         <div class="row" style="margin-top:0">
           <button data-action="accept">Hinzufuegen</button>
