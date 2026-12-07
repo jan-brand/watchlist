@@ -17,8 +17,10 @@
   h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
   h2 { font-size: 1.05rem; margin: 0 0 0.75rem 0; }
   .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.9rem; }
+  /* Eingabefelder "versenkt" statt in Kartenfarbe - macht sie als
+     Eingabeflaeche erkennbar statt mit der umgebenden Karte zu verschmelzen. */
   input, textarea, select {
-    background: var(--card); border: 1px solid #2a2e37; color: var(--text);
+    background: var(--mq-sunken); border: 1px solid var(--mq-border); color: var(--text);
     padding: 0.5rem 0.7rem; border-radius: var(--mq-radius-md); font-size: 0.95rem; font-family: inherit;
   }
   textarea { width: 100%; resize: vertical; min-height: 3.2em; }
@@ -27,9 +29,15 @@
     padding: 0.5rem 0.9rem; border-radius: var(--mq-radius-md); font-weight: 600;
     cursor: pointer; font-size: 0.9rem;
   }
-  button.secondary { background: #2a2e37; color: var(--text); }
+  /* Sekundaere Buttons als dezent umrandete Flaeche statt einer
+     Flat-Farbflaeche, die genau dem Rahmenton entsprach und dadurch
+     kaum als Button zu erkennen war. */
+  button.secondary {
+    background: var(--mq-sunken); color: var(--text); border: 1px solid var(--mq-border);
+  }
   button.danger { background: var(--mq-danger-fill); color: white; }
   button:disabled { opacity: 0.5; cursor: default; }
+  .btn-icon { display: inline-block; margin-right: 0.15rem; }
   /* Festes Spaltenraster statt auto-fill (das haette auf dem 1400px-breiten
      #app schon ab ~240px/Spalte 5+ Spalten erzeugt): 1 Spalte auf dem
      Handy, 2 auf mittleren Bildschirmen, 3 auf grossen - wie gewuenscht,
@@ -127,7 +135,8 @@
     background: var(--mq-sunken); color: var(--text); border: none; border-radius: var(--mq-radius-pill);
     font-size: 1rem; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0;
   }
-  .popover-title { font-weight: 600; font-size: 1rem; padding-right: 1.8rem; }
+  .popover-title { font-weight: 600; font-size: 1.05rem; padding-right: 1.8rem; }
+  .popover-title-icon { margin-right: 0.35rem; }
 
   /* Abgedunkelter Hintergrund hinter der zentrierten Popover - macht den
      modalen Charakter sichtbar und schliesst die Popover bei Klick. */
@@ -148,7 +157,14 @@
   .badge.subscribed { background: var(--mq-success-text); color: var(--mq-on-accent); font-weight: 700; }
   .row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: auto; }
   .region-search { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
-  .region-search input { width: 70px; }
+  /* Laendercode-Feld wie ein Code-/Kuerzel-Eingabefeld gestaltet (zentriert,
+     Buchstabenabstand, Monospace) statt eines generischen Textfelds - passt
+     zur Art der Eingabe (zweistelliger ISO-Code). */
+  .region-code-input {
+    width: 56px; text-align: center; text-transform: uppercase;
+    font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
+    letter-spacing: 0.1em; font-weight: 600;
+  }
   #empty { color: var(--muted); margin-top: 2rem; }
   .region-result { font-size: 0.8rem; margin-top: 0.3rem; }
   .common-regions-result { font-size: 0.8rem; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
@@ -941,34 +957,37 @@ function renderCard(item) {
         ${starRow(item.id, item.rating || 0)}
       </div>
       <div class="card-popover" hidden role="dialog" aria-label="Weitere Optionen fuer ${item.title}">
-        <div class="popover-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
+        <div class="popover-title">
+          <span class="popover-title-icon" aria-hidden="true">${item.media_type === "movie" ? "🎬" : "📺"}</span>
+          ${item.title}${item.year ? ` (${item.year})` : ""}
+        </div>
         <button type="button" class="popover-close-btn" data-action="close-popover" aria-label="Schliessen" title="Schliessen">✕</button>
         <div class="popover-section mq-field-group">
           <div class="popover-label mq-label">Notizen</div>
           <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
         </div>
         <div class="popover-row">
-          <button class="secondary" data-action="trailer">▶ Trailer</button>
-          <button class="secondary" data-action="toggle-similar">Aehnliche Titel</button>
+          <button class="secondary" data-action="trailer"><span class="btn-icon">▶</span> Trailer</button>
+          <button class="secondary" data-action="toggle-similar"><span class="btn-icon">✦</span> Aehnliche Titel</button>
         </div>
         <div class="trailer-result" style="font-size:0.78rem;"></div>
         <div class="similar-panel"></div>
         <div class="popover-section mq-field-group">
           <div class="popover-label mq-label">Verfuegbarkeit in anderen Laendern</div>
           <div class="popover-row">
-            <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
+            <button class="secondary" data-action="check-common-regions"><span class="btn-icon">🌍</span> In gaengigen Laendern pruefen</button>
           </div>
           <div class="common-regions-result"></div>
           <div class="region-search">
-            <input type="text" placeholder="z.B. BR" maxlength="2" class="region-input">
+            <input type="text" placeholder="BR" maxlength="2" class="region-input region-code-input" aria-label="Laendercode">
             <button class="secondary" data-action="check-region">Andere Region</button>
           </div>
           <div class="region-result"></div>
         </div>
         ${suggestOptions}
         <div class="popover-row popover-footer">
-          <button class="secondary" data-action="refresh">DE neu pruefen</button>
-          <button class="danger" data-action="remove">Entfernen</button>
+          <button class="secondary" data-action="refresh"><span class="btn-icon">↻</span> DE neu pruefen</button>
+          <button class="danger" data-action="remove"><span class="btn-icon">🗑</span> Entfernen</button>
         </div>
       </div>
     </div>`;
