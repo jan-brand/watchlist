@@ -260,14 +260,38 @@
     -webkit-appearance: none; margin: 0;
   }
 
-  /* "Was soll ich heute schauen?" random-pick panel */
-  #random-pick-panel {
-    display: none; background: var(--card); border-radius: var(--mq-radius-lg); padding: 1rem;
-    margin-bottom: 1.5rem; align-items: center; gap: 1rem;
+  /* "Was soll ich schauen?" view */
+  .random-filters {
+    display: flex; flex-wrap: wrap; gap: var(--mq-space-xl);
+    background: var(--card); border-radius: var(--mq-radius-lg);
+    padding: var(--mq-space-lg); margin-bottom: var(--mq-space-lg);
   }
-  #random-pick-panel.active { display: flex; }
-  #random-pick-panel img { width: 60px; height: 90px; object-fit: cover; border-radius: var(--mq-radius-sm); background: var(--mq-border); }
-  #random-pick-panel .pick-meta { flex: 1; }
+  .random-cta-row { display: flex; justify-content: center; margin-bottom: var(--mq-space-xl); }
+  .random-cta {
+    background: var(--accent); color: #0f1115; border: none; font-weight: 700;
+    font-size: 1.05rem; padding: 0.85rem 2rem; border-radius: var(--mq-radius-lg);
+    cursor: pointer; transition: transform var(--mq-dur-base) var(--mq-ease);
+  }
+  .random-cta:hover { transform: translateY(-2px); }
+
+  .random-pick-card {
+    background: var(--card); border-radius: var(--mq-radius-lg);
+    padding: var(--mq-space-xl); margin-bottom: var(--mq-space-lg);
+    display: flex; gap: var(--mq-space-xl); align-items: flex-start;
+  }
+  @media (max-width: 560px) { .random-pick-card { flex-direction: column; align-items: center; text-align: center; } }
+  .random-pick-poster-wrap {
+    width: 200px; aspect-ratio: 2 / 3; flex-shrink: 0; border-radius: var(--mq-radius-lg); overflow: hidden;
+  }
+  .random-pick-poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .random-pick-poster-placeholder {
+    width: 100%; height: 100%; background: var(--mq-border); display: flex;
+    align-items: center; justify-content: center; font-size: 3rem;
+  }
+  .random-pick-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--mq-space-md); }
+  .random-pick-title { font-size: 1.5rem; font-weight: 700; }
+  .random-pick-meta { color: var(--muted); font-size: 0.9rem; }
+  .random-pick-actions { display: flex; flex-wrap: wrap; gap: var(--mq-space-sm); margin-top: var(--mq-space-sm); }
 
   /* Similar-titles expandable panel on a card */
   .similar-panel { display: none; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem; }
@@ -377,6 +401,7 @@
 
   <div id="nav">
     <button data-view="watchlist" class="active">Watchlist</button>
+    <button data-view="random">🎲 Was soll ich schauen?</button>
     <button data-view="suggestions">Vorschlaege <span id="suggestion-count" class="nav-badge" style="display:none"></span></button>
     <button data-view="settings">Einstellungen</button>
   </div>
@@ -402,7 +427,6 @@
     </div>
 
     <div class="toolbar-row">
-      <button class="secondary" id="random-pick-btn">🎲 Was soll ich heute schauen?</button>
       <select id="sort-select">
         <option value="added_desc">Neueste zuerst</option>
         <option value="title_asc">Titel A-Z</option>
@@ -418,15 +442,6 @@
       <a id="export-json-link" class="secondary btn-link" href="/api/watchlist/export?format=json&scope=mine">Export (JSON)</a>
     </div>
 
-    <div id="random-pick-panel">
-      <img id="random-pick-poster" src="" alt="" />
-      <div class="pick-meta">
-        <div class="card-title" id="random-pick-title"></div>
-        <div class="card-meta">Aus deiner "Geplant"-Liste</div>
-      </div>
-      <button class="secondary" id="random-pick-reroll">Nochmal</button>
-    </div>
-
     <div class="filter-tabs">
       <button data-filter="alle" class="active">Alle</button>
       <button data-filter="geplant">Geplant</button>
@@ -440,6 +455,63 @@
       <div>Noch keine Eintraege in dieser Ansicht.</div>
     </div>
     <div id="watchlist" class="grid"></div>
+  </div>
+
+  <!-- ===== "Was soll ich schauen?" view ===== -->
+  <div id="view-random" class="view">
+    <h2>🎲 Was soll ich schauen?</h2>
+
+    <div class="random-filters">
+      <div class="mq-field-group">
+        <div class="mq-label">Status</div>
+        <div class="filter-tabs" id="random-status-filter">
+          <button data-rstatus="geplant" class="active">Geplant</button>
+          <button data-rstatus="schaue">Am Schauen</button>
+          <button data-rstatus="alle">Alle</button>
+        </div>
+      </div>
+      <div class="mq-field-group">
+        <div class="mq-label">Typ</div>
+        <div class="filter-tabs" id="random-type-filter">
+          <button data-rtype="" class="active">Alle</button>
+          <button data-rtype="movie">Filme</button>
+          <button data-rtype="tv">Serien</button>
+        </div>
+      </div>
+      <div class="mq-field-group">
+        <div class="mq-label">Genre</div>
+        <div class="filter-tabs" id="random-genre-chips"></div>
+      </div>
+    </div>
+
+    <div class="random-cta-row">
+      <button id="random-pick-btn-big" class="random-cta">🎲 Vorschlag ziehen</button>
+    </div>
+
+    <div id="random-pick-result" class="random-pick-card" style="display:none">
+      <div class="random-pick-poster-wrap">
+        <img id="random-pick-poster" src="" alt="" style="display:none" />
+        <div id="random-pick-poster-placeholder" class="random-pick-poster-placeholder">🎬</div>
+      </div>
+      <div class="random-pick-info">
+        <div class="random-pick-title" id="random-pick-title"></div>
+        <div class="random-pick-meta" id="random-pick-meta"></div>
+        <div id="random-pick-genres"></div>
+        <div class="mq-field-group">
+          <div class="mq-label">Verfuegbar bei</div>
+          <div id="random-pick-providers"></div>
+        </div>
+        <div class="random-pick-actions">
+          <button class="secondary" id="random-pick-reroll">🎲 Nochmal</button>
+          <button class="secondary" id="random-pick-mark-watching">▶ Als "Am Schauen" markieren</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="random-empty" class="empty-state" style="display:none">
+      <div class="empty-icon">🍿</div>
+      <div>Keine Eintraege, die zu diesen Filtern passen.</div>
+    </div>
   </div>
 
   <!-- ===== Suggestions view ===== -->
@@ -668,6 +740,7 @@ function switchView(view) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${view}`));
   if (view === "suggestions") loadSuggestions();
   if (view === "settings") loadSettings();
+  if (view === "random") loadRandomView();
 }
 
 document.querySelectorAll("#nav button").forEach(btn => {
@@ -851,22 +924,99 @@ document.getElementById("sort-select").addEventListener("change", (e) => {
   renderWatchlist();
 });
 
-function pickRandomPlanned() {
-  const candidates = allItems.filter(i => i.status === "geplant");
-  const panel = document.getElementById("random-pick-panel");
-  if (candidates.length === 0) {
-    panel.classList.remove("active");
-    alert("Keine Eintraege mit Status 'Geplant' vorhanden.");
-    return;
-  }
-  const pick = candidates[Math.floor(Math.random() * candidates.length)];
-  document.getElementById("random-pick-poster").src = pick.poster_url || "";
-  document.getElementById("random-pick-title").textContent = pick.title + (pick.year ? ` (${pick.year})` : "");
-  panel.classList.add("active");
+// ---------- "Was soll ich schauen?" view ----------
+
+let randomStatusFilter = "geplant";
+let randomTypeFilter = "";
+let randomGenreFilter = null;
+let currentRandomPick = null;
+
+function randomCandidates() {
+  let items = allItems;
+  if (randomStatusFilter !== "alle") items = items.filter(i => i.status === randomStatusFilter);
+  if (randomTypeFilter) items = items.filter(i => i.media_type === randomTypeFilter);
+  if (randomGenreFilter) items = items.filter(i => (i.genres || []).includes(randomGenreFilter));
+  return items;
 }
 
-document.getElementById("random-pick-btn").addEventListener("click", pickRandomPlanned);
-document.getElementById("random-pick-reroll").addEventListener("click", pickRandomPlanned);
+function renderRandomGenreChips() {
+  const container = document.getElementById("random-genre-chips");
+  const genres = Array.from(new Set(allItems.flatMap(i => i.genres || []))).sort();
+  if (genres.length === 0) { container.innerHTML = ""; return; }
+
+  container.innerHTML = `<button data-rgenre="" class="genre-chip ${!randomGenreFilter ? "active" : ""}">Alle</button>` +
+    genres.map(g => `<button data-rgenre="${g}" class="genre-chip ${randomGenreFilter === g ? "active" : ""}">${g}</button>`).join("");
+
+  container.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      randomGenreFilter = btn.dataset.rgenre || null;
+      renderRandomGenreChips();
+    });
+  });
+}
+
+function renderRandomPick(item) {
+  const img = document.getElementById("random-pick-poster");
+  const placeholder = document.getElementById("random-pick-poster-placeholder");
+  if (item.poster_url) {
+    img.src = item.poster_url;
+    img.style.display = "block";
+    placeholder.style.display = "none";
+  } else {
+    img.style.display = "none";
+    placeholder.style.display = "flex";
+  }
+  document.getElementById("random-pick-title").textContent = item.title + (item.year ? ` (${item.year})` : "");
+  document.getElementById("random-pick-meta").textContent = `${metaLine(item)} · ${STATUS_LABELS[item.status] || item.status}`;
+  document.getElementById("random-pick-genres").innerHTML = genreBadges(item.genres);
+  document.getElementById("random-pick-providers").innerHTML = providerBadges(item);
+  document.getElementById("random-pick-mark-watching").style.display = item.status === "schaue" ? "none" : "inline-block";
+}
+
+function pickRandom() {
+  const candidates = randomCandidates();
+  const resultEl = document.getElementById("random-pick-result");
+  const emptyEl = document.getElementById("random-empty");
+  if (candidates.length === 0) {
+    resultEl.style.display = "none";
+    emptyEl.style.display = "block";
+    currentRandomPick = null;
+    return;
+  }
+  emptyEl.style.display = "none";
+  currentRandomPick = candidates[Math.floor(Math.random() * candidates.length)];
+  renderRandomPick(currentRandomPick);
+  resultEl.style.display = "flex";
+}
+
+function loadRandomView() {
+  renderRandomGenreChips();
+  document.getElementById("random-pick-result").style.display = "none";
+  document.getElementById("random-empty").style.display = "none";
+  currentRandomPick = null;
+}
+
+document.getElementById("random-pick-btn-big").addEventListener("click", pickRandom);
+document.getElementById("random-pick-reroll").addEventListener("click", pickRandom);
+document.getElementById("random-pick-mark-watching").addEventListener("click", async () => {
+  if (!currentRandomPick) return;
+  await setStatus(currentRandomPick.id, "schaue");
+  currentRandomPick.status = "schaue";
+  renderRandomPick(currentRandomPick);
+});
+
+document.querySelectorAll("#random-status-filter button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    randomStatusFilter = btn.dataset.rstatus;
+    document.querySelectorAll("#random-status-filter button").forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
+document.querySelectorAll("#random-type-filter button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    randomTypeFilter = btn.dataset.rtype;
+    document.querySelectorAll("#random-type-filter button").forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
 
 function userOptionsHtml() {
   return otherUsers.map(u => `<option value="${u.username}">${u.username}</option>`).join("");
