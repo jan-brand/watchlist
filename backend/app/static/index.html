@@ -50,8 +50,8 @@
      oben in voller Breite + Inhalt darunter gestapelt - dadurch deutlich
      weniger Kartenhoehe, besonders auf kleineren Bildschirmen. */
   .card {
-    background: var(--card); border-radius: var(--mq-radius-lg);
-    display: flex; flex-direction: row; align-items: stretch; position: relative; cursor: pointer;
+    background: var(--card); border-radius: var(--mq-radius-lg); overflow: hidden;
+    display: flex; flex-direction: column; position: relative; cursor: pointer;
     transition: transform var(--mq-dur-base) var(--mq-ease), box-shadow var(--mq-dur-base) var(--mq-ease);
   }
   .card:hover { transform: translateY(-3px); box-shadow: var(--mq-shadow-card-hover); }
@@ -60,6 +60,17 @@
      positionierte Popover einen neuen Containing Block aufmachen und sie
      aus der Bildschirmmitte reissen. */
   .card.popover-open { transform: none !important; }
+  /* Poster + Inhalt nebeneinander (das eigentliche "quere" Layout) -
+     darunter folgt .card-footer als eigene, volle Breite nutzende Reihe. */
+  .card-top { display: flex; flex-direction: row; align-items: stretch; }
+  /* "Zuletzt geschaut" (Staffel/Folge-Stepper) + Bewertung als gemeinsame
+     Reihe ganz unten, ueber die volle Kartenbreite - nicht im schmaleren
+     Inhaltsteil neben dem Poster eingeklemmt. */
+  .card-footer {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: var(--mq-space-md); padding: var(--mq-space-sm) var(--mq-space-md);
+    border-top: 1px solid var(--mq-border);
+  }
   /* Poster bekommt eine feste eigene Hoehe ueber aspect-ratio statt sich
      ueber align-items:stretch auf die (variable, oft deutlich groessere)
      Kartenhoehe zu strecken - genau das hat vorher object-fit:cover dazu
@@ -140,14 +151,6 @@
   .common-regions-result { font-size: 0.8rem; margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
   .common-regions-row { display: flex; gap: 0.4rem; align-items: baseline; }
   .common-regions-row .country { min-width: 90px; color: var(--muted); flex-shrink: 0; }
-
-  /* Status-Pills und Bewertung in einer gemeinsamen Reihe statt als zwei
-     separate Bloecke untereinander - nutzt die Breite, die das querliegende
-     Kartenlayout bietet, besser aus und spart Kartenhoehe. Faellt auf
-     schmalen Karten per flex-wrap sauber auf zwei Zeilen um. */
-  .status-rating-row { display: flex; align-items: center; gap: var(--mq-space-sm); flex-wrap: wrap; }
-  .status-rating-row .status-row { flex: 1; min-width: 150px; }
-  .status-rating-row .rating-row { flex-shrink: 0; }
 
   /* Status pills */
   .status-row { display: flex; gap: 0.3rem; }
@@ -737,13 +740,16 @@ function starRow(itemId, rating) {
     const label = i === 1 ? "1 Stern" : `${i} Sterne`;
     stars += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}" role="radio" aria-checked="${rating === i}" title="${label}">★</span>`;
   }
-  // Kurzform statt "Keine Bewertung" - im schmalen Platz neben den Status-
-  // Pills bricht der laengere Text sonst neben den Sternen um.
+  // Kurzform statt "Keine Bewertung" - im Footer neben "Zuletzt geschaut"
+  // ist der Platz begrenzt, der laengere Text wuerde umbrechen.
   const valueText = rating > 0 ? `${rating}/5` : "–";
   return `
-    <div class="rating-row">
-      <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
-      <span class="rating-value">${valueText}</span>
+    <div class="mq-field-group">
+      <div class="mq-label">Bewertung</div>
+      <div class="rating-row">
+        <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
+        <span class="rating-value">${valueText}</span>
+      </div>
     </div>`;
 }
 
@@ -906,25 +912,30 @@ function renderCard(item) {
 
   return `
     <div class="card" data-id="${item.id}" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Weitere Optionen fuer ${item.title}">
-      <div class="card-poster">
-        ${poster ? `<img src="${poster}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
-      </div>
-      <div class="card-body">
-        <div class="card-header">
-          <a class="card-title card-title-link" href="https://www.google.com/search?q=${encodeURIComponent(titleQuery(item))}" target="_blank" rel="noopener" title="Bei Google nach &quot;${titleQuery(item)}&quot; suchen">${item.title}${item.year ? ` (${item.year})` : ""}</a>
-          <div class="card-meta">${metaLine(item)}</div>
-          ${releaseHint(item)}
-          <div>${genreBadges(item.genres)}</div>
+      <div class="card-top">
+        <div class="card-poster">
+          ${poster ? `<img src="${poster}" alt="">` : '<div class="poster-placeholder">🎬</div>'}
         </div>
-        <div class="status-rating-row">
+        <div class="card-body">
+          <div class="card-header">
+            <a class="card-title card-title-link" href="https://www.google.com/search?q=${encodeURIComponent(titleQuery(item))}" target="_blank" rel="noopener" title="Bei Google nach &quot;${titleQuery(item)}&quot; suchen">${item.title}${item.year ? ` (${item.year})` : ""}</a>
+            <div class="card-meta">${metaLine(item)}</div>
+            ${releaseHint(item)}
+            <div>${genreBadges(item.genres)}</div>
+          </div>
           <div class="status-row">${statusButtons}</div>
-          ${starRow(item.id, item.rating || 0)}
+          <div class="mq-field-group">
+            <div class="mq-label">Verfuegbar bei</div>
+            <div>${providerBadges(item)}</div>
+          </div>
         </div>
-        <div class="mq-field-group">
-          <div class="mq-label">Verfuegbar bei</div>
-          <div>${providerBadges(item)}</div>
-        </div>
+      </div>
+      <!-- Zuletzt geschaut + Bewertung als gemeinsame Reihe ganz unten,
+           ueber die volle Kartenbreite (unter Poster UND Inhalt), statt im
+           schmaleren Inhalts-Spaltenteil neben dem Poster. -->
+      <div class="card-footer">
         ${episodeRow(item)}
+        ${starRow(item.id, item.rating || 0)}
       </div>
       <div class="card-popover" hidden role="dialog" aria-label="Weitere Optionen fuer ${item.title}">
         <div class="popover-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
