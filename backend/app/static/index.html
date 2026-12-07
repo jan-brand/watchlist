@@ -59,7 +59,13 @@
     display: flex; align-items: center; justify-content: center; padding: 0;
   }
   .card-menu-btn:hover { background: rgba(15, 17, 21, 0.9); filter: none; }
-  .card-body { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; flex: 1; }
+  .card-body { padding: var(--mq-space-md); display: flex; flex-direction: column; gap: var(--mq-space-md); flex: 1; }
+  /* Titel/Meta/Erscheinungshinweis/Genre gehoeren als "Kopfzeile" optisch
+     enger zusammen als die uebrigen, unabhaengigen Funktionsgruppen der
+     Karte (Status, Verfuegbarkeit, Fortschritt, Bewertung) - daher ein
+     engerer eigener Abstand als der grosszuegigere Abstand zwischen
+     diesen Gruppen (.card-body gap). */
+  .card-header { display: flex; flex-direction: column; gap: var(--mq-space-xs); }
   .card-title { font-weight: 600; font-size: 0.95rem; }
   .card-meta { color: var(--muted); font-size: 0.8rem; }
 
@@ -70,8 +76,8 @@
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 31;
     width: 360px; max-width: calc(100vw - 2rem); max-height: 80vh; overflow-y: auto;
     background: var(--card); border: 1px solid var(--mq-border); border-radius: var(--mq-radius-lg);
-    padding: 1rem; box-shadow: var(--mq-shadow-popover);
-    display: flex; flex-direction: column; gap: 0.6rem;
+    padding: var(--mq-space-lg); box-shadow: var(--mq-shadow-popover);
+    display: flex; flex-direction: column; gap: var(--mq-space-md);
     cursor: default;
   }
   .card-popover[hidden] { display: none; }
@@ -88,8 +94,7 @@
     position: fixed; inset: 0; background: rgba(5, 6, 9, 0.6); z-index: 29; display: none;
   }
   #popover-backdrop.active { display: block; }
-  .popover-section { display: flex; flex-direction: column; gap: 0.35rem; }
-  .popover-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  
   .popover-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .popover-footer { border-top: 1px solid var(--mq-border); padding-top: 0.6rem; margin-top: 0.1rem; }
   .badge {
@@ -118,9 +123,8 @@
 
   /* Star rating - mit Beschriftung ("Bewertung") und sichtbarem Zahlenwert
      statt nur nackter Sterne-Icons ohne jeden Kontext. */
-  .rating-group { display: flex; align-items: center; gap: 0.5rem; }
-  .rating-group-label { font-size: 0.75rem; color: var(--muted); }
-  .rating-value { font-size: 0.75rem; color: var(--muted); margin-left: auto; }
+  .rating-row { display: flex; align-items: center; justify-content: space-between; }
+  .rating-value { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
   .stars { display: flex; gap: 0.15rem; cursor: pointer; }
   .star { font-size: 1.1rem; color: #3a3f4a; transition: color var(--mq-dur-fast) var(--mq-ease), transform var(--mq-dur-fast) var(--mq-ease); }
   .star:hover { transform: scale(1.15); }
@@ -138,10 +142,7 @@
      instead of loose rows, so the page reads as distinct steps rather than
      one long list of controls. */
   .section-block { margin-bottom: 1.5rem; }
-  .section-label {
-    font-size: 0.72rem; color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.04em; font-weight: 600; margin-bottom: 0.5rem;
-  }
+  .section-label { margin-bottom: var(--mq-space-sm); }
   .search-bar { display: flex; gap: 0.5rem; max-width: 560px; margin-bottom: 1rem; }
   .search-bar input { flex: 1; }
   .btn-link {
@@ -181,9 +182,7 @@
   /* Episode progress (TV only) - eigenes Stepper-Widget statt nackter
      <input type=number> mit Browser-Spinner, mit klarer Beschriftung
      statt eines Textfragments ("Staffel [ ] Folge [ ] zuletzt geschaut"). */
-  .episode-stepper { display: flex; flex-direction: column; gap: 0.35rem; }
-  .episode-stepper-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-  .episode-stepper-fields { display: flex; gap: 0.9rem; }
+  .episode-stepper-fields { display: flex; gap: var(--mq-space-lg); }
   .episode-field { display: flex; flex-direction: column; gap: 0.25rem; }
   .episode-field-label { font-size: 0.75rem; color: var(--muted); }
   .stepper {
@@ -243,8 +242,8 @@
 
   /* Settings view */
   .settings-section {
-    max-width: 560px; margin-bottom: 1.25rem; background: var(--card);
-    border-radius: var(--mq-radius-lg); padding: 1.1rem 1.25rem;
+    max-width: 560px; margin-bottom: var(--mq-space-lg); background: var(--card);
+    border-radius: var(--mq-radius-lg); padding: var(--mq-space-lg) var(--mq-space-xl);
   }
   .settings-section h2 { display: flex; align-items: center; gap: 0.5rem; }
   .provider-checks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem 0; }
@@ -332,7 +331,7 @@
     </div>
 
     <div class="section-block">
-      <div class="section-label">Hinzufuegen</div>
+      <div class="section-label mq-label">Hinzufuegen</div>
       <div class="search-bar">
         <input id="search-box" placeholder="Film/Serie suchen..." />
         <button onclick="doSearch()">Suchen</button>
@@ -667,12 +666,16 @@ function starRow(itemId, rating) {
     const label = i === 1 ? "1 Stern" : `${i} Sterne`;
     stars += `<span class="star ${rating >= i ? "filled" : ""}" data-value="${i}" role="radio" aria-checked="${rating === i}" title="${label}">★</span>`;
   }
-  const valueText = rating > 0 ? `${rating}/5` : "Keine Bewertung";
+  // Kurzform statt "Keine Bewertung" - in der schmalen Karte (240px) bricht
+  // der laengere Text sonst neben den Sternen in eine zweite Zeile um.
+  const valueText = rating > 0 ? `${rating}/5` : "–";
   return `
-    <div class="rating-group">
-      <span class="rating-group-label">Bewertung</span>
-      <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
-      <span class="rating-value">${valueText}</span>
+    <div class="rating-group mq-field-group">
+      <span class="rating-group-label mq-label">Bewertung</span>
+      <div class="rating-row">
+        <div class="stars" data-id="${itemId}" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">${stars}</div>
+        <span class="rating-value">${valueText}</span>
+      </div>
     </div>`;
 }
 
@@ -809,8 +812,8 @@ function episodeRow(item) {
       </div>
     </div>`;
   return `
-    <div class="episode-stepper">
-      <div class="episode-stepper-label">Zuletzt geschaut</div>
+    <div class="episode-stepper mq-field-group">
+      <div class="episode-stepper-label mq-label">Zuletzt geschaut</div>
       <div class="episode-stepper-fields">
         ${stepper("watched-season", "Staffel", item.watched_season)}
         ${stepper("watched-episode", "Folge", item.watched_episode)}
@@ -824,8 +827,8 @@ function renderCard(item) {
     `<button class="status-btn ${item.status === s ? "active" : ""}" data-action="status" data-status="${s}">${STATUS_LABELS[s]}</button>`
   ).join("");
   const suggestOptions = otherUsers.length > 0
-    ? `<div class="popover-section">
-         <div class="popover-label">Vorschlagen an</div>
+    ? `<div class="popover-section mq-field-group">
+         <div class="popover-label mq-label">Vorschlagen an</div>
          <div class="suggest-row">
            <select class="suggest-target">${userOptionsHtml()}</select>
            <button class="secondary" data-action="suggest">Vorschlagen</button>
@@ -840,20 +843,25 @@ function renderCard(item) {
         <button class="card-menu-btn" data-action="toggle-menu" aria-haspopup="true" aria-expanded="false" aria-label="Mehr Optionen" title="Mehr Optionen">⋯</button>
       </div>
       <div class="card-body">
-        <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
-        <div class="card-meta">${metaLine(item)}</div>
-        ${releaseHint(item)}
-        <div>${genreBadges(item.genres)}</div>
+        <div class="card-header">
+          <div class="card-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
+          <div class="card-meta">${metaLine(item)}</div>
+          ${releaseHint(item)}
+          <div>${genreBadges(item.genres)}</div>
+        </div>
         <div class="status-row">${statusButtons}</div>
+        <div class="mq-field-group">
+          <div class="mq-label">Verfuegbar bei</div>
+          <div>${providerBadges(item.providers)}</div>
+        </div>
         ${episodeRow(item)}
-        <div>${providerBadges(item.providers)}</div>
         ${starRow(item.id, item.rating || 0)}
       </div>
       <div class="card-popover" hidden role="dialog" aria-label="Weitere Optionen fuer ${item.title}">
         <div class="popover-title">${item.title}${item.year ? ` (${item.year})` : ""}</div>
         <button type="button" class="popover-close-btn" data-action="close-popover" aria-label="Schliessen" title="Schliessen">✕</button>
-        <div class="popover-section">
-          <div class="popover-label">Notizen</div>
+        <div class="popover-section mq-field-group">
+          <div class="popover-label mq-label">Notizen</div>
           <textarea class="notes-field" placeholder="Notizen...">${item.notes ? item.notes.replace(/</g, "&lt;") : ""}</textarea>
         </div>
         <div class="popover-row">
@@ -862,8 +870,8 @@ function renderCard(item) {
         </div>
         <div class="trailer-result" style="font-size:0.78rem;"></div>
         <div class="similar-panel"></div>
-        <div class="popover-section">
-          <div class="popover-label">Verfuegbarkeit in anderen Laendern</div>
+        <div class="popover-section mq-field-group">
+          <div class="popover-label mq-label">Verfuegbarkeit in anderen Laendern</div>
           <div class="popover-row">
             <button class="secondary" data-action="check-common-regions">In gaengigen Laendern pruefen</button>
           </div>
