@@ -64,7 +64,7 @@ export function ItemCard({
   const [singleRegionResult, setSingleRegionResult] = useState<WatchProviders | null>(null);
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [suggestTarget, setSuggestTarget] = useState(otherUsers[0] ?? '');
-  const [suggestStatus, setSuggestStatus] = useState<string | null>(null);
+  const [suggestStatus, setSuggestStatus] = useState<{ text: string; ok: boolean } | null>(null);
 
   function preservingScroll<T>(fn: () => Promise<T>): Promise<T> {
     const y = window.scrollY;
@@ -154,9 +154,12 @@ export function ItemCard({
     setSuggestStatus(null);
     try {
       const res = await api.suggest(item.id, suggestTarget);
-      setSuggestStatus(res.already_suggested ? `${suggestTarget} hat diesen Titel schon offen.` : `An ${suggestTarget} vorgeschlagen.`);
+      setSuggestStatus({
+        text: res.already_suggested ? `${suggestTarget} hat diesen Titel schon offen.` : `An ${suggestTarget} vorgeschlagen.`,
+        ok: true,
+      });
     } catch (e) {
-      setSuggestStatus(e instanceof Error ? e.message : 'Vorschlagen fehlgeschlagen.');
+      setSuggestStatus({ text: e instanceof Error ? e.message : 'Vorschlagen fehlgeschlagen.', ok: false });
     }
   }
 
@@ -328,7 +331,9 @@ export function ItemCard({
                   ))}
                 </select>
                 <button type="button" onClick={() => void suggestToUser()}>Vorschlagen</button>
-                {suggestStatus && <span className="saved-hint">{suggestStatus}</span>}
+                {suggestStatus && (
+                  <span className={suggestStatus.ok ? 'saved-hint' : 'error'}>{suggestStatus.text}</span>
+                )}
               </div>
             )}
 
